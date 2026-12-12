@@ -1,4 +1,10 @@
-use crate::{catalog::*, learner::Learner};
+use crate::{catalog::*, learner::Learner, plan::*};
+mod bridge;
+use bridge::*;
+mod account;
+use account::{Languages, Panel, Panels, Personalize, SignIn, use_panels};
+mod assistant;
+mod experience;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
 use web_sys::{
@@ -25,7 +31,17 @@ fn icon(id: Text) -> Html {
     html! {<svg class={classes!("icon", id)} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href={format!("images/ui.svg#{id}")}/></svg>}
 }
 fn plural(n: usize, noun: &str) -> String {
-    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+    format!(
+        "{n} {}",
+        t(&format!("{noun}{}", if n == 1 { "" } else { "s" }))
+    )
+}
+fn mastered(done: usize) -> String {
+    if locale() == "en" {
+        format!("{done} of {STEPS} lessons mastered")
+    } else {
+        format!("{done} / {STEPS} · {}", t("Lessons mastered"))
+    }
 }
 fn page() -> String {
     window().location().hash().unwrap_or_default()
@@ -42,6 +58,9 @@ fn heading(raw: &str) -> Text {
         ["learning", ..] => "My learning",
         ["progress"] => "Progress",
         ["review"] => "Quick review",
+        ["assistant"] => "Assistant",
+        ["path", id] | ["quick", id, ..] => find(id).map_or("Explore", |p| p.name),
+        ["lab"] => "Practice Lab",
         ["lesson", id, step, ..] => find(id)
             .and_then(|p| p.lessons.get(step.parse::<usize>().ok()?.checked_sub(1)?))
             .map_or("Lesson", |l| l.title),
@@ -54,16 +73,17 @@ pub fn App() -> Html {
     let state = use_reducer_eq(State::load);
     let current = use_state(page);
     let filters = use_state(Filters::default);
-    let profile = use_state(|| false);
+    let profile = use_state(Panel::default);
     let main = use_node_ref();
     {
         let current = current.clone();
         let store = state.clone();
         let clock = state.clone();
+        let store_failed = state.clone();
         let profile = profile.clone();
         use_effect_with((), move |_| {
             let hash = EventListener::new(&window(), "hashchange", move |_| {
-                profile.set(false);
+                profile.set(Panel::Closed);
                 current.set(page());
             });
             let sync = EventListener::new(&window(), "storage", move |e| {
@@ -74,31 +94,52 @@ pub fn App() -> Html {
                     store.dispatch(Action::Sync);
                 }
             });
+            let failed = EventListener::new(&window(), "profile-save-failed", move |_| {
+                store_failed.dispatch(Action::Failed)
+            });
             let tick = Interval::new(60_000, move || clock.dispatch(Action::Tick));
-            move || drop((hash, sync, tick))
+            move || drop((hash, sync, tick, failed))
         });
     }
     {
         let main = main.clone();
         let loaded = use_mut_ref(|| false);
-        use_effect_with((*current).clone(), move |raw| {
-            document().set_title(&format!("{} · Khan Academy for Adults", heading(raw)));
-            if *loaded.borrow() {
-                if let Some(node) = main.cast::<HtmlElement>() {
-                    let _ = node.focus();
+        use_effect_with(
+            ((*current).clone(), locale(), signed()),
+            move |(raw, _, _)| {
+                document().set_title(&format!("{} · Khan Academy for Adults", t(heading(raw))));
+                if *loaded.borrow() {
+                    if let Some(node) = main.cast::<HtmlElement>() {
+                        let _ = node.focus();
+                    }
+                    window().scroll_to_with_x_and_y(0., 0.);
                 }
-                window().scroll_to_with_x_and_y(0., 0.);
-            }
-            *loaded.borrow_mut() = true;
-        });
+                *loaded.borrow_mut() = true;
+            },
+        );
     }
     let show_profile = {
         let profile = profile.clone();
-        Callback::from(move |_| profile.set(true))
+        Callback::from(move |_| profile.set(Panel::Profile))
+    };
+    let open_panel = |panel: Panel| {
+        let profile = profile.clone();
+        Callback::from(move |_| profile.set(panel))
     };
     let r = route(&current);
     let content = match r.as_slice() {
         [""] | ["explore"] => html! {<Explore filters={filters.clone()}/>},
+        ["assistant"] => html! {<assistant::Assistant/>},
+        ["path", slug] => {
+            find(slug).map_or_else(missing, |path| html! {<experience::Overview {path}/>})
+        }
+        ["lab"] => html! {<experience::Lab/>},
+        ["quick", slug, number] => match (find(slug), number.parse::<usize>()) {
+            (Some(path), Ok(n @ 1..=STEPS)) => {
+                html! {<experience::Quick key={(*current).clone()} {path} step={n-1}/>}
+            }
+            _ => missing(),
+        },
         ["learning"] => html! {<Library tab="all"/>},
         ["learning", tab @ ("saved" | "active" | "mastered")] => {
             html! {<Library tab={tab.to_string()}/>}
@@ -111,9 +152,9 @@ pub fn App() -> Html {
                     <LessonPage key={(*current).clone()} {path} step={n-1} practice={r.len()==4}/>
                 },
                 (Some(path), Ok(1..=STEPS)) => html! {
-                    <div class="empty wrap">{icon("lock")}<h1>{"One step at a time"}</h1>
-                    <p>{"Master the previous lesson to unlock this one."}</p>
-                    <a class="primary" href={state.user.resume(path)}>{"Go to next lesson"}{icon("arrow-right")}</a></div>
+                    <div class="empty wrap">{icon("lock")}<h1>{t("One step at a time")}</h1>
+                    <p>{t("Master the previous lesson to unlock this one.")}</p>
+                    <a class="primary" href={state.user.resume(path)}>{t("Go to next lesson")}{icon("arrow-right")}</a></div>
                 },
                 _ => missing(),
             }
@@ -123,6 +164,8 @@ pub fn App() -> Html {
     let home = matches!(r[0], "" | "explore");
     let active = if home {
         0
+    } else if r[0] == "assistant" {
+        3
     } else if r[0] == "progress" {
         2
     } else {
@@ -145,45 +188,54 @@ pub fn App() -> Html {
     });
     html! {
         <ContextProvider<Store> context={state.clone()}>
-          <a class="skip" href="#content" onclick={skip}>{"Skip to content"}</a>
+          <ContextProvider<Panels> context={profile.clone()}>
+          <a class="skip" href="#content" onclick={skip}>{t("Skip to content")}</a>
           <header class="top">
             <div class="wrap bar">
-              <a href="#/" class="brand" aria-label="Khan Academy for Adults home" onclick={reset.clone()}>
+              <a href="#/" class="brand" aria-label={t("Khan Academy for Adults home")} onclick={reset.clone()}>
                 <img src="images/mark.svg" width="38" height="40" alt=""/>
                 <span>{"Khan Academy "}<span class="adult">{"for Adults"}</span></span>
               </a>
-              <nav aria-label="Main">
-                {for [("Explore","#/","compass"),("My learning","#/learning","book-open"),("Progress","#/progress","chart-no-axes-column-increasing")].into_iter().enumerate().map(|(i,(label,href,symbol))|html!{
-                    <a {href} onclick={(i==0).then(||reset.clone())} aria-current={(i==active).then_some("page")}>{icon(symbol)}{label}</a>
+              <nav aria-label={t("Main")}>
+                {for [("Explore","#/","compass"),("My learning","#/learning","book-open"),("Progress","#/progress","chart-no-axes-column-increasing"),("Assistant","#/assistant","sparkles")].into_iter().enumerate().map(|(i,(label,href,symbol))|html!{
+                    <a {href} onclick={(i==0).then(||reset.clone())} aria-current={(i==active).then_some("page")}>{icon(symbol)}{t(label)}</a>
                 })}
               </nav>
               <div class="account">
-                <a class="streak" href="#/progress" aria-label={format!("{}-day streak, view progress",state.user.streak(state.day))} title="View streak and daily goal">
-                  <svg viewBox="0 0 24 26" width="23" height="25" aria-hidden="true"><path fill="#fa742b" d="M12 1C14 7 7 9 7 14C5 13 4 11 4 9C-3 19 5 25 12 25C23 25 26 10 12 1Z"/><path fill="#ffcd58" d="M14 12C15 17 8 17 8 21C8 26 17 26 17 20Q18 16 14 12"/></svg>
-                  <span>{state.user.streak(state.day)}<span class="streak-label">{"-day streak"}</span></span>
-                </a>
-                <button class="profile" aria-label="Profile and daily goal" aria-haspopup="dialog" onclick={show_profile}>
+                <button class="language-button" aria-label={format!("{} · {}",t("Learning language"),lang_name())} title={lang_name()} aria-haspopup="dialog" onclick={open_panel(Panel::Language)}>
+                    {icon("languages")}<span>{lang_name()}</span>{icon("chevron-down")}
+                </button>
+                if !signed() {
+                    <button class="primary sign-in" aria-haspopup="dialog" onclick={open_panel(Panel::SignIn)}>{t("Sign in")}</button>
+                } else {
+                <button class="profile" aria-label={t("Profile and daily goal")} aria-haspopup="dialog" onclick={show_profile}>
                   if name.is_empty() {<img width="40" height="40" src="images/learner.svg" alt=""/>}
                   else {<span class="initial">{name.chars().next().unwrap_or('L').to_uppercase().to_string()}</span>}
                   {icon("chevron-down")}
                 </button>
+                }
               </div>
             </div>
           </header>
-          <main id="content" tabindex="-1" ref={main}>
-            if let Some(msg)=state.warning {<div role="status" class="warning">{icon("circle-alert")}{msg}</div>}
+          <main key={format!("{}-{}",locale(),signed())} id="content" tabindex="-1" ref={main}>
+            if let Some(msg)=state.warning {<div role="status" class="warning">{icon("circle-alert")}{t(msg)}</div>}
             {content}
           </main>
-          <footer class="wrap"><span>{"Khan Academy for Adults"}</span><span>{"Independent learning project · Free to use"}</span></footer>
-          if *profile {
-            <Profile close={Callback::from(move |_|profile.set(false))}/>
-          }
+          <footer class="wrap"><span>{"Khan Academy for Adults"}</span><span>{t("Independent learning project · Free to use")}</span></footer>
+          {match *profile{
+            Panel::SignIn=>html!{<SignIn/>},
+            Panel::Language=>html!{<Languages/>},
+            Panel::Preferences=>html!{<Personalize/>},
+            Panel::Profile=>html!{<Profile close={Callback::from(move |_|profile.set(Panel::Closed))}/>},
+            Panel::Closed=>Html::default(),
+          }}
+          </ContextProvider<Panels>>
         </ContextProvider<Store>>
     }
 }
 
 fn missing() -> Html {
-    html! {<div class="empty wrap">{icon("compass")}<h1>{"Page not found"}</h1><a class="primary" href="#/">{"Explore lessons"}{icon("arrow-right")}</a></div>}
+    html! {<div class="empty wrap">{icon("compass")}<h1>{t("Page not found")}</h1><a class="primary" href="#/">{t("Explore lessons")}{icon("arrow-right")}</a></div>}
 }
 
 #[derive(PartialEq, Properties)]
@@ -194,6 +246,7 @@ struct ProfileProps {
 #[component]
 fn Profile(props: &ProfileProps) -> Html {
     let state = use_store();
+    let panels = use_panels();
     let goal = use_state(|| state.user.goal);
     let name = use_state(|| state.user.name.clone());
     let change = {
@@ -240,11 +293,11 @@ fn Profile(props: &ProfileProps) -> Html {
     html! {<dialog ref={dialog} aria-labelledby="profile-heading"
         onclick={Callback::from(move |e:MouseEvent|if e.target_dyn_into::<HtmlDialogElement>().is_some(){close.emit(())})}>
         <form {onsubmit}>
-            <div class="row"><h2 id="profile-heading">{"Your profile"}</h2><button type="button" class="circle" onclick={cancel} aria-label="Close">{icon("x")}</button></div>
-            <label for="learner">{"First name "} <span class="muted">{"(optional)"}</span></label>
-            <input id="learner" type="text" maxlength="32" placeholder="Your name" oninput={change} value={(*name).clone()}/>
-            <fieldset><legend>{"Daily goal"}</legend>
-                <p class="muted">{"Count each lesson or review once a day."}</p>
+            <div class="row"><h2 id="profile-heading">{t("Your profile")}</h2><button type="button" class="circle" onclick={cancel} aria-label={t("Close")}>{icon("x")}</button></div>
+            <label for="learner">{t("First name")} <span class="muted">{t("(optional)")}</span></label>
+            <input id="learner" type="text" maxlength="32" placeholder={t("Your name")} oninput={change} value={(*name).clone()}/>
+            <fieldset><legend>{t("Daily goal")}</legend>
+                <p class="muted">{t("Count each lesson or review once a day.")}</p>
                 <div class="goals">
                 {for (1..=3).map(|n|{
                     let goal=goal.clone();
@@ -252,8 +305,12 @@ fn Profile(props: &ProfileProps) -> Html {
                 })}
                 </div>
             </fieldset>
-            <p class="privacy">{icon("lock")}{"This browser stores your profile, notes and progress on this device."}</p>
-            <button class="primary wide" type="submit">{"Save changes"}</button>
+            <p class="privacy">{icon("lock")}{t("This browser stores your profile, notes and progress on this device.")}</p>
+            <button class="primary wide" type="submit">{t("Save changes")}</button>
+            <button class="text-link wide" type="button" onclick={Callback::from(move |_|panels.set(Panel::Preferences))}>{icon("sliders-horizontal")}{t("Learning preferences")}</button>
+            if signed(){
+                <button type="button" class="text-link wide" onclick={Callback::from(|_|logout())}>{icon("log-out")}{t("Sign out")}</button>
+            }
         </form>
     </dialog>}
 }

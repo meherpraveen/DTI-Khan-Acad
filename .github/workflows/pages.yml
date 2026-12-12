@@ -45,6 +45,8 @@ jobs:
           cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
           cargo test --locked
       - name: Build static site
+        env:
+          ASSISTANT_URL: ${{ vars.ASSISTANT_URL }}
         run: bash scripts/build.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

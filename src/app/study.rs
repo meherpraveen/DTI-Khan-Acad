@@ -18,6 +18,11 @@ pub fn LessonPage(props: &LessonProps) -> Html {
     let lesson = &path.lessons[step];
     let done = state.user.count(path);
     let repeat = use_state(|| done > step);
+    let watching = use_state(|| state.user.prefs.mode == 2);
+    let change_video = {
+        let watching = watching.clone();
+        Callback::from(move |_| watching.set(!*watching))
+    };
     let has_storage = state.warning != Some(TEMPORARY);
     {
         let state = state.clone();
@@ -49,54 +54,67 @@ pub fn LessonPage(props: &LessonProps) -> Html {
     html! {
         <div class="reading">
           <div class="lesson-toolbar">
-            <a class="back" href={back}>{icon("arrow-left")}{if practice{"Back to lesson"}else{"Explore lessons"}}</a>
+            <a class="back" href={back}>{icon("arrow-left")}{if practice{t("Back to lesson")}else{t("Explore lessons")}}</a>
             <Bookmark {path}/>
           </div>
           <div class="lesson-layout">
             <article class="reader panel">
-              <div class="kicker"><span class="eyebrow">{if practice{"Practice"}else{TOPICS[path.topic].0}}</span><i/>{format!("Lesson {} of {STEPS}",step+1)}</div>
-              <h1>{lesson.title}</h1>
+              <div class="kicker"><span class="eyebrow">{t(if practice{"Practice"}else{TOPICS[path.topic].0})}</span><i/>{format!("{} {} / {STEPS}",t("Lesson"),step+1)}</div>
+              <h1>{t(lesson.title)}</h1>
               if practice {
                 <Question {path} {step} repeat={*repeat}/>
               } else {
-                <p class="lead">{lesson.outcome}</p>
+                <p class="lead">{t(lesson.outcome)}</p>
                 <div class="read-meta">
-                  <div class="meta"><span>{icon("clock")}{format!("{} min",lesson.minutes)}</span><i/>{"Free"}</div>
+                  <div class="meta"><span>{icon("clock")}{minutes(lesson.minutes)}</span><i/>{t("Free")}</div>
                   <Audio {lesson}/>
                 </div>
-                <p class="copy">{lesson.explanation}</p>
+                <div class="lesson-formats">
+                    <button class="text-link" aria-expanded={watching.to_string()} onclick={change_video}>{icon("circle-play")}{t(if *watching{"Hide video"}else{"Watch"})}</button>
+                    <a class="text-link" href={format!("#/quick/{}/{}",path.slug,step+1)}>{icon("layers")}{t("Quick Learn")}</a>
+                    <a class="text-link" href={format!("#/path/{}",path.slug)}>{icon("route")}{t("Deep Dive")}</a>
+                </div>
+                if *watching {<assistant::Player {path} {step}/>}
+                <p class="copy">{t(lesson.explanation)}</p>
+                if locale()!="en" {
+                    <details class="original">
+                        <summary>{t("English original")}</summary>
+                        <div lang="en"><p>{lesson.explanation}</p><p>{lesson.example}</p><p>{lesson.task}</p></div>
+                    </details>
+                }
                 <section class="example">
-                  <h2>{icon("lightbulb")}{"Worked example"}</h2>
-                  <p>{lesson.example}</p>
+                  <h2>{icon("lightbulb")}{t("Worked example")}</h2>
+                  <p>{t(lesson.example)}</p>
                 </section>
+                if path.slug=="budget"{<experience::LabLink/>}
                 <section class="activity">
-                  <h2>{icon("notebook-pen")}{"Try it yourself"}</h2>
-                  <p>{lesson.task}</p>
+                  <h2>{icon("notebook-pen")}{t("Try it yourself")}</h2>
+                  <p>{t(lesson.task)}</p>
                   if path.slug=="budget" && step==0 {<SpendingLog/>}
                   else {
-                    <label for="notes">{"Your notes "} <span class="muted">{"(optional)"}</span></label>
-                    <textarea id="notes" value={note} oninput={write} maxlength="2000" rows="3" placeholder="Try an example here…"/>
+                    <label for="notes">{t("Your notes")} <span class="muted">{t("(optional)")}</span></label>
+                    <textarea id="notes" value={note} oninput={write} maxlength="2000" rows="3" placeholder={t("Try an example here…")}/>
                   }
-                  <small>{icon("lock")}{if has_storage{"Saved automatically in this browser."}else{"Keep sensitive details out of your notes."}}</small>
+                  <small>{icon("lock")}{if has_storage{t("Saved automatically in this browser.")}else{t("Keep sensitive details out of your notes.")}}</small>
                 </section>
                 <div class="reader-end">
-                  <a class="primary" href={path.link(step,true)}>{if *repeat {"Practice again"}else{"Start practice"}}{icon("arrow-right")}</a>
-                  <a class="text-link" href="#/learning">{if has_storage{"Save & exit"}else{"Exit lesson"}}</a>
+                  <a class="primary" href={path.link(step,true)}>{if *repeat {t("Practice again")}else{t("Start practice")}}{icon("arrow-right")}</a>
+                  <a class="text-link" href="#/learning">{if has_storage{t("Save & exit")}else{t("Exit lesson")}}</a>
                 </div>
               }
             </article>
             <aside class="path panel">
               <img src={path.image()} alt="" width="664" height="413"/>
               <div>
-                <span class="eyebrow">{"Learning path"}</span>
-                <h2>{path.name}</h2>
-                <progress max={STEPS.to_string()} value={done.to_string()} aria-label="Lessons mastered"/>
-                <span class="muted">{format!("{done} of {STEPS} lessons mastered")}</span>
+                <span class="eyebrow">{t("Learning path")}</span>
+                <h2>{t(path.name)}</h2>
+                <progress max={STEPS.to_string()} value={done.to_string()} aria-label={t("Lessons mastered")}/>
+                <span class="muted">{mastered(done)}</span>
                 <ol>
                 {for path.lessons.iter().enumerate().map(|(i,l)|{
                     let title=html!{<>
                         <span class={classes!("number",(i<done).then_some("passed"))}>{if i<done{icon("check")}else if i>done{icon("lock")}else{html!{i+1}}}</span>
-                        <span>{l.title}<small>{if i>done{"Locked".into()}else if i<done{"Mastered".into()}else{format!("{} min",l.minutes)}}</small></span>
+                        <span>{t(l.title)}<small>{if i>done{t("Locked")}else if i<done{t("Mastered")}else{minutes(l.minutes)}}</small></span>
                     </>};
                     html!{<li>
                         if i<=done {<a class="path-step" aria-current={(step==i).then_some("step")} href={path.link(i,false)}>{title}</a>}
@@ -104,7 +122,7 @@ pub fn LessonPage(props: &LessonProps) -> Html {
                     </li>}
                 })}
                 </ol>
-                if done<STEPS {<p class="path-hint">{"Answer the practice question correctly to unlock the next step."}</p>}
+                if done<STEPS {<p class="path-hint">{t("Answer the practice question correctly to unlock the next step.")}</p>}
               </div>
             </aside>
           </div>
@@ -139,15 +157,15 @@ fn SpendingLog() -> Html {
          {for ["Travel","Lunch","Groceries"].into_iter().enumerate().map(|(i,category)|{
             let state=state.clone();
             let oninput=Callback::from(move |e:InputEvent|state.dispatch(Action::Log(i,e.target_unchecked_into::<HtmlInputElement>().value())));
-            html!{<label>{category}<input type="text" maxlength="12" inputmode="decimal" aria-invalid={amounts[i].is_none().to_string()}
+            html!{<label>{t(category)}<input type="text" maxlength="12" inputmode="decimal" aria-invalid={amounts[i].is_none().to_string()}
               value={entries[i].clone()} placeholder="0" {oninput}/></label>}
          })}
         </div>
         <output aria-live="polite">
         if let Some(sum)=total {
-            <span>{format!("Spent {:.2}", sum as f64 / 100.)}</span>
-            <b>{if sum>10000 {format!("Over budget by {:.2}",(sum-10000) as f64 / 100.)}else{format!("Remaining {:.2}",(10000-sum) as f64 / 100.)}}</b>
-        } else {<span class="error">{"Enter a positive number or zero for each expense."}</span>}
+            <span>{format!("{} {:.2}",t("Spent"), sum as f64 / 100.)}</span>
+            <b>{if sum>10000 {format!("{} {:.2}",t("Over budget by"),(sum-10000) as f64 / 100.)}else{format!("{} {:.2}",t("Remaining"),(10000-sum) as f64 / 100.)}}</b>
+        } else {<span class="error">{t("Enter a positive number or zero for each expense.")}</span>}
         </output>
     </div>}
 }
@@ -175,8 +193,12 @@ fn Audio(props: &AudioProps) -> Html {
             let mut audio = None;
             if *playing == Playing {
                 let text = format!(
-                    "{}. {} {} Here’s an example. {} Try it yourself. {}",
-                    l.title, l.outcome, l.explanation, l.example, l.task
+                    "{}. {} {}. {}. {}",
+                    t(l.title),
+                    t(l.outcome),
+                    t(l.explanation),
+                    t(l.example),
+                    t(l.task)
                 );
                 match (
                     window().speech_synthesis(),
@@ -184,7 +206,7 @@ fn Audio(props: &AudioProps) -> Html {
                 ) {
                     (Ok(synth), Ok(utterance)) => {
                         let end = status.clone();
-                        utterance.set_lang("en");
+                        utterance.set_lang(&format!("{}-IN", locale()));
                         let done = EventListener::new(&utterance, "end", move |_| end.set(Idle));
                         let fail =
                             EventListener::new(&utterance, "error", move |_| status.set(Error));
@@ -209,8 +231,8 @@ fn Audio(props: &AudioProps) -> Html {
     let failed = *status == Error;
     let onclick = Callback::from(move |_| status.set(if playing { Idle } else { Playing }));
     html! {<div class="listen">
-        <button class="text-link" {onclick}>{icon(if playing{"square"}else{"volume-2"})}{if playing{"Stop audio"}else{"Listen"}}</button>
-        if failed {<small role="status">{"Audio unavailable on this device."}</small>}
+        <button class="text-link" {onclick}>{icon(if playing{"square"}else{"volume-2"})}{if playing{t("Stop audio")}else{t("Listen")}}</button>
+        if failed {<small role="status">{t("Audio unavailable on this device.")}</small>}
     </div>}
 }
 
@@ -239,7 +261,7 @@ fn Question(props: &QuestionProps) -> Html {
     }
     html! {
       <section class="question">
-        <h2>{lesson.question}</h2>
+        <h2>{t(lesson.question)}</h2>
         <div class="options">
           {for order.into_iter().enumerate().map(|(pos,index)|{
             let selected=*choice==Some(index);
@@ -251,7 +273,7 @@ fn Question(props: &QuestionProps) -> Html {
             });
             html!{<button class={classes!(selected.then_some(if passed{"right"}else{"wrong"}))} {onclick} disabled={passed} aria-pressed={selected.to_string()}>
                 <span>{["A","B","C"][pos]}</span>
-                <span>{lesson.options[index]}</span>
+                <span>{t(lesson.options[index])}</span>
                 if selected {{icon(if passed {"circle-check"}else{"x"})}}
             </button>}
           })}
@@ -260,25 +282,25 @@ fn Question(props: &QuestionProps) -> Html {
           if choice.is_some(){
             <div class={classes!("feedback",if passed{"success"}else{"hint"})}>
               <h3>{icon(if passed {"circle-check"}else{"lightbulb"})}
-                {if !passed{"Try another answer"}else if props.repeat{"Correct!"}else if final_lesson{"Path mastered!"}else{"Lesson mastered!"}}</h3>
-              <p>{if passed {lesson.why}else{lesson.hint}}</p>
+                {if !passed{t("Try another answer")}else if props.repeat{t("Correct!")}else if final_lesson{t("Path mastered!")}else{t("Lesson mastered!")}}</h3>
+              <p>{t(if passed {lesson.why}else{lesson.hint})}</p>
               if passed && !is_review && !props.repeat && !final_lesson {
-                <p class="unlocked">{format!("Unlocked · {}",path.lessons[step+1].title)}</p>
+                <p class="unlocked">{format!("{} · {}",t("Unlocked"),t(path.lessons[step+1].title))}</p>
               }
             </div>
           }
         </div>
         if passed {
             <div class="reader-end">
-              if let Some(next)=&props.review {<button class="primary" onclick={next}>{"Continue"}{icon("arrow-right")}</button>}
+              if let Some(next)=&props.review {<button class="primary" onclick={next}>{t("Continue")}{icon("arrow-right")}</button>}
               else {
-                if final_lesson {<a class="primary" href="#/progress">{"View progress"}{icon("arrow-right")}</a>}
-                else {<a class="primary" href={path.link(step+1,false)}>{"Next lesson"}{icon("arrow-right")}</a>}
-                <a class="text-link" href="#/learning">{"My learning"}</a>
+                if final_lesson {<a class="primary" href="#/progress">{t("View progress")}{icon("arrow-right")}</a>}
+                else {<a class="primary" href={path.link(step+1,false)}>{t("Next lesson")}{icon("arrow-right")}</a>}
+                <a class="text-link" href="#/learning">{t("My learning")}</a>
               }
             </div>
         } else if !is_review {
-            <a class="text-link" href={path.link(step,false)}>{icon("book-open")}{"Read the example again"}</a>
+            <a class="text-link" href={path.link(step,false)}>{icon("book-open")}{t("Read the example again")}</a>
         }
       </section>
     }
@@ -306,20 +328,20 @@ pub fn Review() -> Html {
     };
     html! {
         <div class="review space">
-            <a href="#/learning" class="back">{icon("arrow-left")}{"My learning"}</a>
+            <a href="#/learning" class="back">{icon("arrow-left")}{t("My learning")}</a>
             <div class="reader panel" tabindex="-1" ref={focus}>
                 if let Some(&(path,step))=deck.get(*index) {
-                    <span class="eyebrow">{format!("Quick review · {} of {}",*index+1,deck.len())}</span>
-                    <h1>{path.lessons[step].title}</h1>
+                    <span class="eyebrow">{format!("{} · {} / {}",t("Quick review"),*index+1,deck.len())}</span>
+                    <h1>{t(path.lessons[step].title)}</h1>
                     <Question key={*index} {path} {step} repeat={true} review={next}/>
                 } else if deck.is_empty(){
-                    <h1>{"Build your review deck"}</h1><p>{"Pass a lesson’s practice check to add it here."}</p>
-                    <a class="primary" href="#/">{"Explore lessons"}</a>
+                    <h1>{t("Build your review deck")}</h1><p>{t("Pass a lesson’s practice check to add it here.")}</p>
+                    <a class="primary" href="#/">{t("Explore lessons")}</a>
                 } else {
-                    <span class="eyebrow">{icon("trophy")}{"Quick review"}</span>
-                    <h1>{"Review complete!"}</h1>
-                    <p>{format!("You recalled {}. Your progress is up to date.",plural(deck.len(),"skill"))}</p>
-                    <a class="primary" href="#/progress">{"View progress"}{icon("arrow-right")}</a>
+                    <span class="eyebrow">{icon("trophy")}{t("Quick review")}</span>
+                    <h1>{t("Review complete!")}</h1>
+                    <p>{format!("{} · {}",plural(deck.len(),"skill"),t("Your progress is up to date."))}</p>
+                    <a class="primary" href="#/progress">{t("View progress")}{icon("arrow-right")}</a>
                 }
             </div>
         </div>

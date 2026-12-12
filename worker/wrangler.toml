@@ -1,0 +1,12 @@
+name = "adult-learning-assistant"
+main = "assistant.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://meherpraveen.github.io"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

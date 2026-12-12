@@ -4,3 +4,8 @@
 /test-results/
 /playwright-report/
 .DS_Store
+
+# Keep deployment credentials and local worker state private
+.env*
+.dev.vars*
+.wrangler/

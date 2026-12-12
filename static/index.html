@@ -6,6 +6,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e0f6ed">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101b1b">
   <meta name="description" content="Explore practical skills in short, free lessons. Try an example, practice and build mastery at your own pace.">
+  <meta name="assistant-url" content="">
   <title>Khan Academy for Adults</title>
   <link rel="icon" href="./images/mark.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/jakarta.woff2" as="font" type="font/woff2" crossorigin>
@@ -22,7 +23,10 @@
   </div>
   <script type="module">
     try {
-      const {default: start} = await import('./app.js?v=BUILD_ID')
+      const [{default: start}, platform] = await Promise.all([
+        import('./app.js?v=BUILD_ID'), import('./platform.js?v=BUILD_ID')
+      ])
+      await platform.init()
       await start({module_or_path: './app_bg.wasm?v=BUILD_ID'})
     } catch (error) {
       console.error("Unable to start the lesson library", error)

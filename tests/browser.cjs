@@ -1,36 +1,9 @@
 // Exercise exactly the production bundle under a Pages-style project prefix.
 const { chromium } = require('playwright')
-const { createServer } = require('node:http')
-const fs = require('node:fs')
-const path = require('node:path')
 const assert = require('node:assert/strict')
 
 const prefix = '/DTI-Khan-Acad/'
-const dist = path.resolve(__dirname, '../dist')
-const types = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-  '.webp': 'image/webp',
-}
-const server = createServer((req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost')
-  const file = path.resolve(dist, pathname.slice(prefix.length) || 'index.html')
-  if (
-    !pathname.startsWith(prefix) ||
-    !file.startsWith(dist + path.sep) ||
-    !fs.existsSync(file) ||
-    !fs.statSync(file).isFile()
-  ) {
-    res.writeHead(404).end()
-    return
-  }
-  res.setHeader('Content-Type', types[path.extname(file)] || 'text/plain')
-  fs.createReadStream(file).pipe(res)
-})
+const server = require('../scripts/serve.cjs')(prefix)
 
 async function run() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -68,10 +41,10 @@ async function run() {
     }
     await page.goto(base)
     await wait('article.card')
-    assert.equal(await cards.count(), 12)
+    assert.equal(await cards.count(), 16)
     await audit('Explore')
     await button('Money').click()
-    assert.equal(await cards.count(), 2)
+    assert.equal(await cards.count(), 3)
     await button('All topics').click()
     await page.getByLabel('Lesson duration').selectOption('2')
     assert.equal(await cards.count(), 1)
@@ -209,6 +182,194 @@ async function run() {
       await page.evaluate(() => document.documentElement.style.removeProperty('font-size'))
     }
     console.log('Mobile log, deep links, route fallback, landscape and viewport checks passed')
+
+    // Keep new flows in the same accessibility and JavaScript error audit.
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.setViewportSize({ width: 390, height: 840 })
+    await page.goto(base)
+    await wait('.time-choices')
+    await page.locator('.sign-in').click()
+    await audit('Sign in')
+    const signIn = async (fresh = false, number = '9999999999') => {
+      await page.locator('#username').fill('Aditi')
+      await page.locator('#phone').fill(number)
+      if (fresh) await button('New here? Create a profile').click()
+      await page.locator('.sheet [type=submit]').click()
+    }
+    await signIn(false, '123456')
+    await wait('dialog .error')
+    await signIn(true)
+    await wait('.setup-progress')
+    await audit('Interests')
+    await page.locator('dialog').getByText('Money', { exact: true }).click()
+    await button('Manage money').click()
+    await button('Continue').click()
+    await page.locator('dialog .time-choices button').nth(3).click()
+    await button('Watch').click()
+    await button('Show my plan').click()
+    await wait('.recommend')
+    assert.match(await page.locator('.recommend').innerText(), /Build a simple budget/)
+    assert.equal(await page.locator('.resume').count(), 0, 'Guest progress should be isolated')
+    await page.locator('.recommend a').click()
+    await wait('.overview-head')
+    await audit('Path')
+    await link('Quick Learn').click()
+    await wait('.quick-card')
+    await button('Next card').click()
+    await button('Next card').click()
+    await link('Check your answer').waitFor()
+    await link('Deep Dive').click()
+    await wait('.player')
+    await page.waitForFunction(() => document.querySelector('video')?.duration === 40)
+    await page.locator('video').evaluate((v) => {
+      v.currentTime = 17
+    })
+    await page.locator('.video-caption').getByText('You have 100', { exact: false }).waitFor()
+    await page.locator('.lab-link').click()
+    await page.getByText('Remaining ₹4,000').waitFor()
+    await page.getByLabel('Personal expenses', { exact: true }).fill('15000')
+    await page.getByText('Shortfall ₹5,000').waitFor()
+    await audit('Budget shortfall')
+    await page.locator('.flip button').first().click()
+    await wait('.flip p')
+    await page.locator('.profile').click()
+    await button('Sign out').click()
+    await wait('.sign-in')
+    await wait('.resume')
+    await page.locator('.sign-in').click()
+    await signIn(false, '9999999998')
+    await page.getByText('No matching profile', { exact: false }).waitFor()
+    await signIn(false, '+91 99999 99999')
+    await wait('.profile')
+    await page.goto(base + '#/lab')
+    await page.getByText('Shortfall ₹5,000').waitFor()
+    await button('Reset example').click()
+    await page.getByText('Remaining ₹4,000').waitFor()
+    await page.goto(base + '#/lesson/budget/1')
+    await page.waitForFunction(() => document.querySelector('video')?.currentTime >= 16)
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector('video')?.currentTime >= 16)
+    assert.ok(
+      await page.evaluate(() => !JSON.stringify([localStorage, sessionStorage]).includes('9999999999')),
+    )
+    await link('Assistant').click()
+    await wait('.assistant')
+    await audit('Assistant')
+    await page.locator('.assistant input').fill('How does the stock market work?')
+    await button('Ask').click()
+    await page.locator('.answer-text').getByText('A share is', { exact: false }).waitFor()
+    await wait('.external-list')
+    await button('Show an example').click()
+    await page.locator('.answer-text').getByText('Ten shares', { exact: false }).waitFor()
+    await button('Give me a task').click()
+    await page.locator('.answer-text').getByText('Calculate the value', { exact: false }).waitFor()
+    await page.locator('.clips button').first().click()
+    await wait('video')
+    await audit('Answer with video')
+    // Out-of-library retrieval and a malicious title are tested without the network.
+    await page.route('https://en.wikipedia.org/**', (route) =>
+      route.fulfill({
+        json: route.request().url().includes('/search/title')
+          ? { pages: [{ key: 'Astronomy' }] }
+          : { title: 'Astronomy', extract: 'Astronomy looks at stars. <script>bad()</script>' },
+      }),
+    )
+    await page.route('https://commons.wikimedia.org/**', (route) =>
+      route.fulfill({ json: { query: { pages: { 1: { title: 'File:Stars.webm', index: 1 } } } } }),
+    )
+    await page.locator('.assistant input').fill('What is astronomy?')
+    await button('Ask').click()
+    await page.locator('.answer-text').getByText('Astronomy looks at stars.', { exact: false }).waitFor()
+    assert.equal(await page.locator('.answer script').count(), 0)
+    await page.locator('.external-list a').getByText('Stars', { exact: true }).waitFor()
+    await page.locator('.assistant input').fill('What is Python?')
+    await button('Ask').click()
+    await page
+      .locator('.answer-text')
+      .getByText('Python is a programming language', { exact: false })
+      .waitFor()
+    assert.equal(await page.locator('.answer script').count(), 0)
+    assert.equal(await page.locator('.external-list a').count(), 3)
+    await link('Explore').click()
+    await page.locator('.language-button').click()
+    await wait('.languages')
+    await audit('Languages')
+    for (const lang of ['hi', 'mr', 'bn', 'te', 'ta', 'pa', 'gu', 'or', 'as', 'kn', 'ml', 'en']) {
+      await page.locator('.languages b[lang="' + lang + '"]').click()
+      await page.locator('html[lang="' + lang + '-IN"]').waitFor()
+      await page.locator('dialog').waitFor({ state: 'detached' })
+      for (const width of [320, 375, 768, 1024, 1366]) {
+        await page.setViewportSize({ width, height: 815 })
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+        assert.ok(overflow <= 1, lang + ' overflows by ' + overflow + ' at ' + width)
+      }
+      if (lang === 'hi') {
+        await page.reload()
+        await page.locator('html[lang="hi-IN"]').waitFor()
+        await page.locator('.hero input').fill('बजट')
+        await page.locator('.hero input').press('Enter')
+        await wait('.answer-text')
+        assert.match(await page.locator('.answer-text').innerText(), /[\u0900-\u097f]/)
+        await page.locator('.brand').click()
+      }
+      if (lang !== 'en') await page.locator('.language-button').click()
+    }
+    console.log(
+      'Profiles, preferences, guided finance, video seeking, multilingual layout and assistant passed',
+    )
+
+    const connected = await newPage()
+    const mock = 'https://assistant.example/ask'
+    await connected.route(base, async (route) => {
+      const response = await route.fetch()
+      const html = (await response.text()).replace(
+        /name="assistant-url" content="[^"]*"/,
+        'name="assistant-url" content="' + mock + '"',
+      )
+      await route.fulfill({ response, body: html })
+    })
+    let payload
+    await connected.route(mock, async (route) => {
+      if (route.request().method() === 'OPTIONS')
+        return route.fulfill({
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST',
+            'Access-Control-Allow-Headers': 'Content-Type',
+          },
+        })
+      payload = route.request().postDataJSON()
+      return route.fulfill({
+        json: {
+          answer: 'A simulated model explanation',
+          next: 'An example exercise',
+          videoQuery: 'budget lessons',
+        },
+      })
+    })
+    await connected.goto(base + '#/assistant')
+    await connected.locator('.assistant input').fill('Budget')
+    await connected.locator('.assistant input').press('Enter')
+    await connected.getByText('A simulated model explanation').waitFor()
+    assert.equal(payload.path, 'budget')
+    assert.deepEqual(Object.keys(payload).sort(), [
+      'language',
+      'lesson',
+      'level',
+      'minutes',
+      'path',
+      'previous',
+      'question',
+      'subject',
+    ])
+    assert.equal(await connected.locator('.clips button').count(), 3)
+    await connected.route(mock, (route) => route.abort())
+    await connected.locator('.assistant input').fill('Stock market')
+    await connected.locator('.assistant input').press('Enter')
+    await connected.getByText('AI is unavailable.', { exact: false }).waitFor()
+    assert.match(await connected.locator('.answer-text').innerText(), /ownership stake/)
+    console.log('Model handoff, request fields and network fallback passed')
 
     const failBoot = await newPage()
     await failBoot.route('**/*.wasm*', (route) => route.abort())

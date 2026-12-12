@@ -24,5 +24,11 @@ wasm-bindgen "${CARGO_TARGET_DIR:-target}/$target/$mode/adult_learning.wasm" \
 touch dist/.nojekyll
 
 # Change all three URLs together so cached glue and WASM stay in sync.
-build_id=$(cat dist/app.js dist/app_bg.wasm dist/style.css | cksum | awk '{print $1}')
+build_id=$(cat dist/app.js dist/app_bg.wasm dist/style.css dist/platform.js dist/i18n/*.json | cksum | awk '{print $1}')
 sed "s/BUILD_ID/$build_id/g" static/index.html > dist/index.html
+
+# The endpoint is public. OpenRouter credentials belong only on the proxy.
+if [[ -n ${ASSISTANT_URL:-} ]]; then
+  [[ $ASSISTANT_URL =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9_./-]*)?$ ]] || { echo "Invalid public assistant URL" >&2; exit 1; }
+  sed -i "s|name=\"assistant-url\" content=\"\"|name=\"assistant-url\" content=\"$ASSISTANT_URL\"|" dist/index.html
+fi

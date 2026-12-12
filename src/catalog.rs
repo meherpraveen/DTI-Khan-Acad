@@ -1,7 +1,7 @@
 //! Stable slugs form both bookmarks and storage keys. Append steps to a path in order.
 pub type Text = &'static str;
 pub const STEPS: usize = 3;
-pub const TOPICS: [(&str, &str); 7] = [
+pub const TOPICS: [(&str, &str); 8] = [
     ("All topics", "grid-2x2"),
     ("Money", "wallet"),
     ("Wellbeing", "heart"),
@@ -9,9 +9,10 @@ pub const TOPICS: [(&str, &str); 7] = [
     ("Creativity", "palette"),
     ("Work & Tech", "laptop"),
     ("Math", "calculator"),
+    ("Our world", "globe"),
 ];
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub struct Path {
     pub slug: Text,
     pub name: Text,
@@ -20,7 +21,7 @@ pub struct Path {
     pub lessons: [Lesson; STEPS],
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub struct Lesson {
     pub title: Text,
     pub minutes: u8,

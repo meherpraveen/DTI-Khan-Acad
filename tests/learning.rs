@@ -118,3 +118,96 @@ fn stale_or_damaged_storage_cannot_expose_out_of_range_lessons() {
     assert_eq!(data.saved.len(), 1);
     assert_eq!(data.review().len(), STEPS);
 }
+
+#[test]
+fn plan_uses_preferences_bookmarks_and_prior_practice_without_unlocking_steps() {
+    let mut user = Learner::default();
+    user.prefs.configured = true;
+    user.prefs.topics.insert(1);
+    assert_eq!(user.pick().slug, "budget");
+    user.prefs.level = 1;
+    let investing = find("investing").unwrap();
+    assert_eq!(user.pick().slug, "shop");
+    user.toggle("investing");
+    assert_eq!(user.pick().slug, "investing");
+    user.visit(investing, 0, false);
+    assert_eq!(user.pick().slug, "shop");
+    user.prefs.minutes = 2;
+    assert_eq!(user.suggested_link(investing, 10), "#/quick/investing/1");
+    assert_eq!(user.count(investing), 0);
+    assert!(user.answer(investing, 0, investing.lessons[0].answer, 10));
+    assert!(!user.revision_due(10));
+    assert!(user.revision_due(11));
+    assert_eq!(user.suggested_link(user.pick(), 11), "#/review");
+    user.answer(investing, 0, investing.lessons[0].answer, 11);
+    assert!(!user.revision_due(13));
+    assert!(user.revision_due(14));
+    user.prefs.minutes = 20;
+    assert_eq!(user.suggested_link(investing, 14), "#/path/investing");
+}
+
+#[test]
+fn old_and_invalid_preferences_get_safe_defaults() {
+    let user = Learner::parse(r#"{"prefs":{"minutes":99,"aim":99,"mode":999,"topics":[0,1,22],"level":42},"positions":{"bad":55}}"#).unwrap();
+    assert_eq!(user.prefs.minutes, 5);
+    assert_eq!(user.prefs.topics, BTreeSet::from([1]));
+    assert!(user.prefs.mode < adult_learning::plan::MODES.len());
+    assert!(user.prefs.level < adult_learning::plan::LEVELS.len());
+    assert!(user.positions.is_empty());
+}
+
+#[test]
+fn translations_cover_all_lessons_and_keep_answers_distinct() {
+    for language in [
+        "hi", "te", "ta", "bn", "mr", "kn", "gu", "ml", "pa", "or", "as",
+    ] {
+        let data = std::fs::read_to_string(format!("static/i18n/{language}.json")).unwrap();
+        let words: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(&data).unwrap();
+        for key in [
+            "Sign in",
+            "Quick Learn",
+            "Deep Dive",
+            "Learning language",
+            "Explore",
+            "Assistant",
+            "Learning preferences",
+        ] {
+            assert_ne!(words[key], key, "{language} {key}");
+        }
+        for p in PATHS {
+            assert!(!words[p.name].is_empty());
+            for (i, l) in p.lessons.iter().enumerate() {
+                assert!(
+                    std::path::Path::new(&format!("static/watch/{}-{}.mp4", p.slug, i + 1))
+                        .is_file()
+                );
+                for key in [
+                    l.title,
+                    l.outcome,
+                    l.explanation,
+                    l.example,
+                    l.task,
+                    l.question,
+                    l.why,
+                    l.hint,
+                ] {
+                    assert!(
+                        words.get(key).is_some_and(|v| !v.trim().is_empty()),
+                        "{language} {key}"
+                    );
+                }
+                assert_eq!(
+                    l.options
+                        .map(|s| &words[s])
+                        .into_iter()
+                        .collect::<BTreeSet<_>>()
+                        .len(),
+                    3,
+                    "{language} {}",
+                    l.title
+                );
+            }
+        }
+    }
+}

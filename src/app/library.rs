@@ -52,19 +52,19 @@ pub fn Library(props: &LibraryProps) -> Html {
     };
     html! {
         <div class="wrap space">
-            <div class="row page-head"><h1>{"My learning"}</h1>
-                if !user.review().is_empty(){ <a class="secondary" href="#/review">{icon("rotate-ccw")}{"Quick review"}</a> }
+            <div class="row page-head"><h1>{t("My learning")}</h1>
+                if !user.review().is_empty(){ <a class="secondary" href="#/review">{icon("rotate-ccw")}{t("Quick review")}</a> }
             </div>
             if tab=="all" {<Continue/>}
-            <nav class="tabs" aria-label="Learning paths">
+            <nav class="tabs" aria-label={t("Learning paths")}>
                 {for [("all","All paths","#/learning"),("active","In progress","#/learning/active"),("saved","Saved","#/learning/saved"),("mastered","Mastered","#/learning/mastered")].into_iter().map(|(key,label,href)|html!{
-                    <a {href} aria-current={(key==tab).then_some("page")}>{label}</a>
+                    <a {href} aria-current={(key==tab).then_some("page")}>{t(label)}</a>
                 })}
             </nav>
             if paths.is_empty() {
               <div class="empty panel">
-                {icon(empty.0)}<h2>{empty.1}</h2><p>{empty.2}</p>
-                <a href="#/" class="primary">{"Explore lessons"}{icon("arrow-right")}</a>
+                {icon(empty.0)}<h2>{t(empty.1)}</h2><p>{t(empty.2)}</p>
+                <a href="#/" class="primary">{t("Explore lessons")}{icon("arrow-right")}</a>
               </div>
             } else {
               <div class="cards">{for paths.into_iter().map(|path|html!{<Card key={path.slug} {path}/>})}</div>
@@ -92,53 +92,57 @@ pub fn Progress(props: &ProgressProps) -> Html {
         .count();
     let n = user.review().len();
     let title = if user.name.is_empty() {
-        "Your progress".into()
+        t("Your progress")
     } else {
-        format!("{}’s progress", user.name)
+        if locale() == "en" {
+            format!("{}’s progress", user.name)
+        } else {
+            format!("{} · {}", user.name, t("Progress"))
+        }
     };
     html! {
         <div class="wrap space track">
-            <div class="page-head row"><h1>{title}</h1><button onclick={props.edit.clone()} class="secondary">{icon("pencil")}{"Edit goal"}</button></div>
+            <div class="page-head row"><h1>{title}</h1><button onclick={props.edit.clone()} class="secondary">{icon("pencil")}{t("Edit goal")}</button></div>
             <div class="stats">
                 <section class="panel goal">
-                    <h2>{icon("target")}{"Daily goal"}</h2>
-                    <strong>{format!("{active} / {}",user.goal)}<small>{if user.goal==1{" skill"}else{" skills"}}</small></strong>
-                    <progress value={active.min(user.goal).to_string()} max={user.goal.to_string()} aria-label="Daily goal"/>
-                    <p>{if active>=user.goal {"Goal reached. Nicely done!"} else {"Practice a new skill or review one."}}</p>
+                    <h2>{icon("target")}{t("Daily goal")}</h2>
+                    <strong>{format!("{active} / {}",user.goal)}<small>{" "}{t(if user.goal==1{"skill"}else{"skills"})}</small></strong>
+                    <progress value={active.min(user.goal).to_string()} max={user.goal.to_string()} aria-label={t("Daily goal")}/>
+                    <p>{if active>=user.goal {t("Goal reached. Nicely done!")} else {t("Practice a new skill or review one.")}}</p>
                 </section>
                 <section class="panel">
-                    <h2>{icon("flame")}{"Learning streak"}</h2>
+                    <h2>{icon("flame")}{t("Learning streak")}</h2>
                     <strong>{plural(user.streak(day),"day")}</strong>
-                    <div class="week" aria-label="Last seven days">
+                    <div class="week" aria-label={t("Last seven days")}>
                       {for (0..7).rev().map(|i| {
                         let date=day-i;
                         let label=["Thu","Fri","Sat","Sun","Mon","Tue","Wed"][date.rem_euclid(7) as usize];
                         let activity=user.activity(date);
-                        let title=format!("{} · {}", if i==0{"Today"} else {label},plural(activity,"skill"));
+                        let title=format!("{} · {}", if i==0{t("Today")} else {t(label)},plural(activity,"skill"));
                         html!{<span title={title.clone()} class={classes!((i==0).then_some("today"))}>
                             <span class={classes!("day",(activity>0).then_some("done"))}>{if activity>0{icon("check")}else{Html::default()}}</span>
-                            <span aria-hidden="true">{label}</span><span class="sr">{title}</span>
+                            <span aria-hidden="true">{t(label)}</span><span class="sr">{title}</span>
                         </span>}
                       })}
                     </div>
                 </section>
                 <section class="panel total">
-                    <h2>{icon("trophy")}{"Mastery"}</h2>
+                    <h2>{icon("trophy")}{t("Mastery")}</h2>
                     <strong>{plural(count,"lesson")}</strong>
-                    <p>{format!("{} mastered",plural(complete,"path"))}</p>
+                    <p>{format!("{} {}",plural(complete,"path"),t("mastered"))}</p>
                 </section>
             </div>
             <Continue/>
             if n>0 {
               <section class="panel recall">
-                <div><h2>{"Quick review"}</h2><p>{format!("Practice {} from your mastered lessons.",plural(n,"question"))}</p></div>
-                <a class="primary" href="#/review">{"Start review"}{icon("arrow-right")}</a>
+                <div><h2>{t("Quick review")}</h2><p>{format!("{} · {}",t("Practice"),plural(n,"question"))}</p></div>
+                <a class="primary" href="#/review">{t("Start review")}{icon("arrow-right")}</a>
               </section>
             }
-            <h2 class="section-title">{"Learning paths"}</h2>
+            <h2 class="section-title">{t("Learning paths")}</h2>
             if user.recent.is_empty(){
-                <div class="panel empty">{icon("sprout")}<h3>{"Start with one small skill"}</h3><p>{"Every correct practice answer brings you one lesson closer to mastery."}</p>
-                  <a class="primary" href="#/">{"Find a lesson"}{icon("arrow-right")}</a>
+                <div class="panel empty">{icon("sprout")}<h3>{t("Start with one small skill")}</h3><p>{t("Every correct practice answer brings you one lesson closer to mastery.")}</p>
+                  <a class="primary" href="#/">{t("Find a lesson")}{icon("arrow-right")}</a>
                 </div>
             } else {
                 <div class="panel path-list">
@@ -146,8 +150,8 @@ pub fn Progress(props: &ProgressProps) -> Html {
                     let done=user.count(p);
                     html!{<a href={user.resume(p)} class="path-line">
                       <img alt="" src={p.image()}/>
-                      <div><h3>{p.name}</h3><span>{format!("{done} of {STEPS} lessons mastered")}</span></div>
-                      <progress value={done.to_string()} max={STEPS.to_string()} aria-label={p.name}/>
+                      <div><h3>{t(p.name)}</h3><span>{mastered(done)}</span></div>
+                      <progress value={done.to_string()} max={STEPS.to_string()} aria-label={t(p.name)}/>
                       {icon(if done==STEPS{"circle-check"}else{"chevron-right"})}
                     </a>}
                 })}

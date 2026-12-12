@@ -17,6 +17,12 @@ pub enum Action {
     Write(Text, usize, String),
     Log(usize, String),
     Check(&'static Path, usize, usize),
+    SetPreferences(Preferences),
+    Locale(String),
+    Allocate(Option<[String; 6]>),
+    Position(String, u8),
+    Failed,
+    Account,
     Sync,
     Tick,
 }
@@ -33,7 +39,7 @@ fn db() -> Option<(web_sys::Storage, String)> {
 }
 
 pub fn related(event: &web_sys::StorageEvent) -> bool {
-    db().is_some_and(|(_, key)| event.key().is_none_or(|changed| changed == key))
+    !signed() && db().is_some_and(|(_, key)| event.key().is_none_or(|changed| changed == key))
 }
 
 pub fn today() -> i32 {
@@ -52,6 +58,13 @@ impl State {
             warning: None,
             day: today(),
         };
+        if signed() {
+            match read().and_then(|raw| Learner::parse(&raw).ok()) {
+                Some(user) => state.user = user,
+                None => state.warning = Some(TEMPORARY),
+            }
+            return state;
+        }
         if let Some((storage, key)) = db() {
             match storage.get_item(&key) {
                 Ok(Some(raw)) => match Learner::parse(&raw) {
@@ -77,6 +90,9 @@ impl State {
         state
     }
     fn persist(&self) -> Option<()> {
+        if signed() {
+            return save(&serde_json::to_string(&self.user).ok()?).then_some(());
+        }
         let (storage, key) = db()?;
         storage
             .set_item(&key, &serde_json::to_string(&self.user).ok()?)
@@ -88,6 +104,9 @@ impl Reducible for State {
     type Action = Action;
     fn reduce(self: Rc<Self>, action: Action) -> Rc<Self> {
         let day = today();
+        if matches!(action, Action::Account) {
+            return Rc::new(Self::load());
+        }
         if matches!(action, Action::Sync) {
             if self.warning == Some(TEMPORARY) {
                 return self;
@@ -119,7 +138,14 @@ impl Reducible for State {
             Action::Check(path, step, index) => {
                 user.answer(path, step, index, day);
             }
-            Action::Sync | Action::Tick => (),
+            Action::SetPreferences(p) => user.prefs = p,
+            Action::Locale(lang) => user.language = lang,
+            Action::Allocate(data) => user.allocations = data,
+            Action::Position(key, time) => {
+                user.positions.insert(key, time);
+            }
+            Action::Failed => next.warning = Some(TEMPORARY),
+            Action::Account | Action::Sync | Action::Tick => (),
         }
         if next.user != self.user && next.warning != Some(TEMPORARY) && next.persist().is_none() {
             next.warning = Some(TEMPORARY);

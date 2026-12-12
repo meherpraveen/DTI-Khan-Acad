@@ -16,6 +16,10 @@ pub struct Course {
 pub struct Learner {
     pub name: String,
     pub goal: usize,
+    pub language: String,
+    pub prefs: crate::plan::Preferences,
+    pub allocations: Option<[String; 6]>,
+    pub positions: BTreeMap<String, u8>,
     pub saved: BTreeSet<String>,
     pub recent: Vec<String>,
     pub courses: BTreeMap<String, Course>,
@@ -28,6 +32,10 @@ impl Default for Learner {
         Self {
             name: String::new(),
             goal: 1,
+            language: String::new(),
+            prefs: Default::default(),
+            allocations: None,
+            positions: Default::default(),
             saved: Default::default(),
             recent: vec![],
             courses: Default::default(),
@@ -39,6 +47,8 @@ impl Default for Learner {
 impl Learner {
     pub fn parse(raw: &str) -> Result<Self, serde_json::Error> {
         let mut data = serde_json::from_str::<Self>(raw)?;
+        data.prefs.validate();
+        data.positions.retain(|_, v| *v < 40);
         data.goal = data.goal.clamp(1, 3);
         data.name = data.name.trim().chars().take(32).collect();
         data.saved.retain(|id| find(id).is_some());
@@ -108,6 +118,21 @@ impl Learner {
     pub fn streak(&self, day: i32) -> usize {
         let start = if self.activity(day) > 0 { day } else { day - 1 };
         (0..).take_while(|n| self.activity(start - n) > 0).count()
+    }
+
+    /// The next review interval grows after distinct days of practice.
+    pub fn revision_due(&self, day: i32) -> bool {
+        self.review().iter().any(|(path, step)| {
+            let key = Self::skill(path, *step);
+            let mut days = self
+                .days
+                .iter()
+                .rev()
+                .filter(|(_, items)| items.contains(&key));
+            let last = days.next().map(|(d, _)| *d);
+            let interval = [1, 3, 7, 14][days.take(3).count()];
+            last.is_none_or(|last| day.saturating_sub(last) >= interval)
+        })
     }
 
     /// Bring back the least recently practiced skills first.

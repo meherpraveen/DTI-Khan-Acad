@@ -2,7 +2,17 @@
 
 [Open the learning app](https://meherpraveen.github.io/DTI-Khan-Acad/) · [Deployment status](https://github.com/meherpraveen/DTI-Khan-Acad/actions/workflows/pages.yml)
 
-A free, independent learning app built with Rust, Yew and WebAssembly. Search for a task, open a short lesson and try a practice question without creating an account. The 12 paths contain 36 lessons, each estimated at two to five minutes.
+A free, independent learning app built with Rust, Yew and WebAssembly. Search for a task, open a short lesson and try a practice question without creating an account. The 16 paths contain 48 short lessons and 48 original video explainers. The interface and lessons are available in English, Hindi, Bengali, Telugu, Tamil, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese.
+
+## Try a complete journey
+
+1. Browse as a guest or open **Sign in → New here? Create a profile**. Use a test username and a fictional Indian-format mobile number. You can switch the language in the header.
+2. Select **Personalise**. Choose interests, a goal, familiarity, preferred format and the time you have. You can change them later. Picking two minutes brings up flashcards or a due review. Five minutes starts a short lesson, ten takes you into a lesson with practice, and twenty or more opens the connected path.
+3. Search for “How do I start budgeting?” and submit. Try the [budget path](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget), then open the [Practice Lab](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab). The starting ₹46,000 allocation leaves ₹4,000. Set personal expenses to ₹15,000 to see a ₹5,000 shortfall. All figures are examples.
+4. Answer a practice question, leave the lesson and open **My learning**. Correct answers unlock further practice. Quick previews can explain later concepts without granting mastery. The next finance path covers emergency savings, interest and shares.
+5. Open the [assistant](https://meherpraveen.github.io/DTI-Khan-Acad/#/assistant) and ask “How does the stock market work?” Try a follow-up and a 40-second clip. For topics outside the catalogue, try “What is photosynthesis?” or “Astronomy”.
+
+The prototype brief informed the time choices, optional onboarding, finance lab and distinction between a quick explanation and an ordered course. Actual adoption, retention and language quality still need evaluation with adult learners.
 
 ## What the workshop changed
 
@@ -17,23 +27,48 @@ The design thinking guide describes 17 learner stories. People balanced work and
 | I want to know whether I understood | A correct answer to a new scenario unlocks the next step. A missed answer gives a hint and allows another attempt. The three checks together establish path mastery. |
 | I want a habit I can sustain | Set a daily goal of one to three distinct skills. Review up to five previously mastered questions, starting with those least recently practiced. A review can count again on a new day. |
 
-The workshop also explored alternative business models, live events, AI tutoring and leaderboards. This static edition prioritizes the guide’s core search, practice and return journey. It uses a curated local catalog and keyword ranking. The AI poster lesson helps the learner draft a prompt for use in an image tool.
+The recommender scores topic and goal matches, familiarity, available time, bookmarks and the last four visited paths. It prioritises unfinished learning, keeps the current path in a separate resume card and lowers the priority of completed paths. Successful practice on different days expands the suggested review interval from one day to three, seven and fourteen days. No missed day removes mastery. This is a deterministic local ranking algorithm.
+
+## Assistant and videos
+
+The default build works without credentials. It matches local lessons and authored introductions, offers examples and practice for supported topics, and links to curated YouTube videos. Questions outside the library can trigger requests to Wikipedia for a summary and Wikimedia Commons for related videos. The app links to the source article and the original media pages. Wikipedia extracts are provided by Wikipedia contributors under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) and may be shortened. Some questions have no reliable result. A language-specific YouTube search is available in that case. Availability, accuracy and language of external content vary.
+
+The short video lessons are silent English slides with timed text and a transcript in the chosen language. Each clip loads only when requested or when Watch is the preferred format. The reader also supports speech synthesis. The translation packs were produced with IndicTrans2 and selected wording was edited manually. They are drafts for user testing. Technical examples and some text fall back to English. Check the original in the lesson, especially for numerical and financial content.
+
+### Enable Muse Spark later
+
+The optional [Cloudflare Worker](worker/assistant.mjs) calls [OpenRouter's meta/muse-spark-1.3-contributor](https://openrouter.ai/meta/muse-spark-1.3-contributor) with a structured response. You need a Cloudflare account, Node.js 24 and an OpenRouter key with a spending limit. The public Pages build never needs that key.
+
+1. In [worker/wrangler.toml](worker/wrangler.toml), check the allowed **origin**. It is the scheme and hostname of the Pages site, without the project path. The Worker uses a Cloudflare rate-limit binding for ten requests per minute per IP and location.
+2. From the repository root run the following commands. Enter the key at the secret prompt. Before the secret exists the endpoint returns an unavailable response.
+
+```sh
+cd worker
+npx wrangler@4 login
+npx wrangler@4 deploy
+npx wrangler@4 secret put OPENROUTER_API_KEY
+```
+
+3. Append `/ask` to the HTTPS Worker URL printed by Wrangler. Save this **public URL only** as the GitHub Actions repository variable `ASSISTANT_URL` and rerun **Test and deploy to GitHub Pages** on main. A local build can also use `ASSISTANT_URL=https://your-worker.example/ask bash scripts/build.sh` with a matching development origin.
+4. Submit an assistant question and check for **Muse Spark** above the answer. On timeout, missing credentials, rate limits or invalid output, the app labels the fallback. To disable the integration, clear the repository variable and rebuild.
+
+Do not commit the key, put it in JavaScript, or enter it in the learning app. The proxy checks browser origin, limits input and output, fixes the model ID and returns only text. Links are assembled by the app. Origin checks and rate limits cannot prevent every form of abuse of a public endpoint. Configure provider spending limits and review data retention and the contributor model's terms before connecting real learners.
 
 ## Run locally
 
-Use Bash on Linux, macOS or WSL with [rustup](https://rustup.rs/) and Python 3. The CI build uses Rust 1.100.1 and wasm-bindgen CLI 0.2.130. Run these commands from the folder containing Cargo.toml.
+Use Bash on Linux, macOS or WSL with [rustup](https://rustup.rs/) and Node.js 24. The CI build uses Rust 1.100.1 and wasm-bindgen CLI 0.2.130. Run these commands from the folder containing Cargo.toml.
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
 export RUSTUP_TOOLCHAIN=1.100.1
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 bash scripts/build.sh
-python3 -m http.server 3000 --directory dist --bind 127.0.0.1
+node scripts/serve.cjs
 ```
 
 Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/). After editing, rerun the build and refresh. Use `bash scripts/build.sh --debug` for faster iteration. The build script checks that the CLI matches Cargo.lock and writes a shared cache key for the CSS, JavaScript loader and WebAssembly.
 
-If you already have the compiled site, extract it and run `python3 -m http.server 3000 --bind 127.0.0.1` in the directory containing index.html. Serve it over HTTP or HTTPS. Browsers block module loading from local file URLs.
+For a compiled site, use a static HTTP server with byte-range support for seeking in videos. Use HTTPS or localhost for Web Crypto and device profiles. Browsers block module loading from local file URLs.
 
 ## Deploy to GitHub Pages
 
@@ -55,7 +90,7 @@ cargo test --locked
 bash scripts/build.sh
 ```
 
-Node.js 24 is used for browser tests only. The suite starts its own HTTP server on an available loopback port under a project subpath.
+Node.js 24 runs the proxy contract and browser tests. The suite starts its own HTTP server on an available loopback port under a project subpath.
 
 ```sh
 npm ci --ignore-scripts
@@ -65,11 +100,15 @@ npm test
 
 On a minimal Linux runner, use `npx playwright install --with-deps chromium --only-shell` to include system dependencies. To use an installed Chromium, skip the browser download and run `CHROMIUM_PATH=/usr/bin/chromium npm test`.
 
-The suite exercises search, filters, bookmarks, drafts, retries, the full journaling path, recall, keyboard focus, profile changes, the spending log, routing, storage failures and bootstrap recovery. It checks for horizontal page overflow at 320–1440 pixels with 100% and 200% text, and runs automated axe WCAG 2.1 A and AA checks on key screens. These checks complement manual keyboard, screen-reader and device testing.
+The suite exercises search, filters, bookmarks, drafts, retries, the full journaling path, recall, keyboard focus, profile changes, the spending log, routing, storage failures and bootstrap recovery. It also checks encrypted profile isolation, language changes, time and format settings, the budget simulator, video resume, model integration and service failure. Model and web requests are stubbed during CI. It checks for horizontal page overflow at 320–1440 pixels with 100% and 200% text, and runs automated axe WCAG 2.1 A and AA checks on key screens. These checks complement manual keyboard, screen-reader and device testing.
 
 ## Storage and privacy
 
-The app needs no server database, API key, tracking script or third-party asset host. It stores the learner profile, optional notes, bookmarks, resume point and activity dates in localStorage. The key is scoped to the site path. Data stays in that browser profile and origin. Clearing site data removes it, and devices do not synchronize. Storage is unencrypted. Avoid sensitive personal or financial information on shared devices. A failed write displays a warning and the current session can continue in memory. If stored JSON is unreadable, the app tries to preserve a dated backup before starting fresh.
+Guest progress remains in unencrypted localStorage scoped to the site path. The original guest storage format is supported. Creating a profile starts a separate record in IndexedDB. Device profiles derive an identifier and an AES-GCM key from the username and Indian mobile number with PBKDF2. A new random IV protects each write. The raw number is neither saved by the app nor submitted to a server. A per-tab session in sessionStorage permits reloads and contains key material. Sign out before leaving a shared device.
+
+This is a prototype device login with no SMS verification, identity proof, recovery service or cross-device synchronisation. Anyone who knows both details can open the profile in that browser. This does not defend against a compromised browser or scripts running on the same origin. Clearing site data removes all local progress. Use test details only, keep sensitive information out of notes and avoid simultaneous edits in different tabs. Before using real accounts at scale, add a verified authentication service, server-side access controls, data deletion and backup policies.
+
+Submitted searches may send the topic to Wikimedia. If the Worker is connected it receives the question, relevant previous question, language, time, level and matched lesson identifiers. It forwards the educational context to OpenRouter. Account fields, notes, simulator amounts and progress records are excluded. Keep private details out of questions. External links open the provider’s website.
 
 The optional Listen control uses the browser’s speech synthesis engine. Voice availability and processing depend on the browser and operating system. Only authored lesson text is passed to the speech engine. Typed notes and spending amounts stay out of narration.
 
@@ -79,11 +118,14 @@ The optional Listen control uses the browser’s speech synthesis engine. Voice 
 | --- | --- |
 | [src/catalog.rs](src/catalog.rs) and [src/lessons.rs](src/lessons.rs) | Topic labels, search vocabulary, lesson content, practice choices and feedback |
 | [src/learner.rs](src/learner.rs) | Mastery, resume order, review scheduling, streaks and data validation |
+| [src/plan.rs](src/plan.rs) | Personalised ranking and time-based entry points |
+| [static/platform.js](static/platform.js) | Web Crypto, IndexedDB, language loading and external lookups |
+| [static/i18n](static/i18n) | One on-demand message dictionary per Indian language |
 | [src/app](src/app) | Yew routes, application state, browser storage, reader, practice and progress views |
 | [static](static) | Startup and retry UI, responsive styles, illustrations, icons and fonts |
 | [tests](tests) | Native Rust and headless browser tests |
 
-To add a path, assign it a stable slug, supply a WebP illustration in `static/images/<slug>.webp` and add three lessons with zero-based answer indices. Preserve existing slugs and lesson order so saved progress remains meaningful. If upgrading wasm-bindgen, update Cargo.toml, Cargo.lock, the CLI version and its verified release digest in the workflow together.
+To add a path, assign it a stable slug, supply a WebP illustration in `static/images/<slug>.webp` and add three lessons with zero-based answer indices. Update each language dictionary, then run `node scripts/films.cjs` with Chromium, Playwright and ffmpeg with libx264 installed to regenerate the clips. Preserve existing slugs and lesson order so saved progress remains meaningful. If upgrading wasm-bindgen, update Cargo.toml, Cargo.lock, the CLI version and its verified release digest in the workflow together.
 
 ## Assets and identity
 
