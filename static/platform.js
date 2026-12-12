@@ -163,6 +163,7 @@ export async function init() {
     read: () => cache,
     save,
     consult,
+    findVideos,
     connected: () => !!endpoint,
   }
 }
@@ -367,13 +368,12 @@ const introductions = [
   ],
 ]
 
-async function consult(raw) {
-  const request = JSON.parse(raw)
+function topic(request) {
   const term =
     request.subject
       .replace(/[?!।]+$/u, '')
       .replace(
-        /^(?:please |can you )?(?:how (?:can|do) I |how to |tell me about |teach me |what (?:are|is) |explain |understand |learn |introduce me to )(?:(?:start )?learn(?:ing)? |the basics of |an? |the )?/i,
+        /^(?:please |can you )?(?:how (?:can|do) I |how to |tell me (?:more )?about |teach me |what (?:are|is) |explain |understand |learn |introduce me to )(?:(?:start )?learn(?:ing)? |the basics of |an? |the )?/i,
         '',
       )
       .replace(/ (?:for beginners|in simple terms|basics|tutorial)$/i, '')
@@ -384,14 +384,28 @@ async function consult(raw) {
       .split('|')
       .some((key) => term.toLowerCase() === key || term.toLowerCase() === t(title).toLowerCase()),
   )
+  return { term, intro, local: !!request.path && !intro }
+}
+
+// Results should be watchable even while the optional model is responding.
+async function findVideos(raw) {
+  const request = JSON.parse(raw)
+  const { term, intro, local } = topic(request)
   const searchTerm = intro?.[1] || term
   const needle =
     ' ' + (term + ' ' + searchTerm + ' ' + request.path).toLowerCase().replace(/[^a-z0-9.]+/g, ' ') + ' '
-  let videos = curated
+  const videos = curated
     .filter(([keys]) => keys.split('|').some((k) => needle.includes(' ' + k + ' ')))
     .slice(0, 3)
     .map(([, id, name, source]) => ({ name, source, url: 'https://www.youtube.com/watch?v=' + id }))
-  const local = !!request.path && !intro
+  if (local || videos.length) return JSON.stringify(videos)
+  return JSON.stringify(await commons(searchTerm).catch(() => []))
+}
+
+async function consult(raw) {
+  const request = JSON.parse(raw)
+  const { term, intro, local } = topic(request)
+  const t = window.academy.t
   const answer = async () => {
     if (endpoint) {
       try {
@@ -421,13 +435,9 @@ async function consult(raw) {
     }
     return {}
   }
-  const [content, external] = await Promise.all([
-    answer(),
-    !local && !videos.length ? commons(searchTerm).catch(() => []) : videos,
-  ])
+  const content = await answer()
   return JSON.stringify({
     ...content,
-    videos: external,
     unavailable: !!endpoint && content.source !== 'Muse Spark',
   })
 }

@@ -4,7 +4,9 @@ use super::*;
 pub struct Filters {
     query: String,
     topic: usize,
-    asked: bool,
+    // While the learner edits the input, keep the last submitted results in place.
+    submitted: String,
+    follow_up: String,
     minutes: u8,
 }
 
@@ -13,12 +15,22 @@ pub struct ExploreProps {
     pub filters: UseStateHandle<Filters>,
 }
 
-fn focus_results() {
-    if let Some(results) = document().get_element_by_id("results")
-        && let Ok(el) = wasm_bindgen::JsCast::dyn_into::<HtmlElement>(results)
-    {
-        let _ = el.focus();
-        el.scroll_into_view();
+impl Filters {
+    fn submit(&self, text: &str) -> Self {
+        let question = text.trim();
+        if !self.submitted.is_empty() && assistant::is_followup(question) {
+            return Self {
+                query: self.submitted.clone(),
+                submitted: self.submitted.clone(),
+                follow_up: question.into(),
+                ..Self::default()
+            };
+        }
+        Self {
+            query: question.into(),
+            submitted: question.into(),
+            ..Self::default()
+        }
     }
 }
 
@@ -27,14 +39,37 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let state = use_store();
     let f = &props.filters;
     let input = use_node_ref();
+    let submitted = !f.submitted.is_empty();
+    let heading = use_node_ref();
+    {
+        let heading = heading.clone();
+        use_effect_with(
+            (f.submitted.clone(), f.follow_up.clone()),
+            move |(subject, _)| {
+                if !subject.is_empty() {
+                    if let Some(node) = heading.cast::<HtmlElement>() {
+                        let _ = node.focus();
+                    }
+                    window().scroll_to_with_x_and_y(0., 0.);
+                }
+            },
+        );
+    }
     let change = {
         let f = f.clone();
         Callback::from(move |e: InputEvent| {
             let query = e.target_unchecked_into::<HtmlInputElement>().value();
-            f.set(Filters {
-                query,
-                ..Default::default()
-            })
+            if !submitted || query.is_empty() {
+                f.set(Filters {
+                    query,
+                    ..Default::default()
+                })
+            } else {
+                f.set(Filters {
+                    query,
+                    ..(*f).clone()
+                })
+            }
         })
     };
     let clear = {
@@ -45,18 +80,21 @@ pub fn Explore(props: &ExploreProps) -> Html {
             if let Some(el) = input.cast::<HtmlInputElement>() {
                 let _ = el.focus();
             }
+            window().scroll_to_with_x_and_y(0., 0.);
         })
     };
-    let onsubmit = {
+    let ask = {
         let f = f.clone();
+        Callback::from(move |question: String| f.set(f.submit(&question)))
+    };
+    let onsubmit = {
+        let ask = ask.clone();
+        let input = input.clone();
         Callback::from(move |e: SubmitEvent| {
             e.prevent_default();
-            f.set(Filters {
-                asked: true,
-                query: f.query.clone(),
-                ..Default::default()
-            });
-            focus_results();
+            if let Some(el) = input.cast::<HtmlInputElement>() {
+                ask.emit(el.value());
+            }
         })
     };
     let duration = {
@@ -73,7 +111,11 @@ pub fn Explore(props: &ExploreProps) -> Html {
             });
         })
     };
-    let query = f.query.trim();
+    let query = if submitted {
+        f.submitted.as_str()
+    } else {
+        f.query.trim()
+    };
     let exploring = query.is_empty();
     let paths = if exploring && state.user.prefs.configured {
         state.user.ranked(PATHS.iter().collect())
@@ -97,42 +139,40 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let unfiltered = exploring && f.topic == 0 && f.minutes == 0;
     html! {
         <>
-          <section class="hero" aria-label={t("Find a lesson")}>
+          <section class={classes!("hero",submitted.then_some("search-strip"))} aria-label={t("Find a lesson")}>
             <div class="hero-body">
+              if submitted { <h1 class="sr" tabindex="-1" ref={heading}>{t("Search results")}{" · "}{query}</h1> }else{
               <h1>if locale()=="en" {{"What do you want to "}<span>{"learn?"}
                 <svg viewBox="0 0 164 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 Q66 -3 157 6 Q165 8 157 9 Q79 5 6 14 Q-1 14 3 10" fill="currentColor"/></svg>
               </span>}else{{t("What do you want to learn?")}}</h1>
-              <p>{t("Free, bite-sized lessons for everyday life.")}</p>
+              <p>{t("Free, bite-sized lessons for everyday life.")}</p>}
               <form role="search" class="searchbox" {onsubmit}>
                 {icon("search")}
-                <input aria-label={t("Search lessons")} ref={input} type="search" maxlength="140" placeholder={t("Ask a question or find a lesson…")} autocomplete="off" value={f.query.clone()} oninput={change}/>
+                <input aria-label={t("Search lessons")} ref={input} type="search" maxlength="180" enterkeyhint="search" placeholder={t("Ask a question or find a lesson…")} autocomplete="off" value={f.query.clone()} oninput={change}/>
                 if !f.query.is_empty() {
                   <button type="button" class="circle" aria-label={t("Clear search")} onclick={clear.clone()}>{icon("x")}</button>
                 }
                 <button type="submit" class="submit" aria-label={t("Search")}>{icon("arrow-right")}</button>
               </form>
-              if !exploring {
+              if !submitted && !exploring {
                 <small class="search-privacy">{t(if connected(){"Questions go to the AI service. Check important facts and leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
-              }else{
+              }else if !submitted {
               <div class="popular"><span>{t("Popular")}</span>
                 {for ["Journaling","Excel","Sewing","Stock market"].into_iter().map(|tag|{
-                    let f=f.clone();
-                    let click=Callback::from(move |_|{
-                        f.set(Filters{query:t(tag),asked:true,..Default::default()});
-                        focus_results();
-                    });
+                    let click=ask.reform(move |_|t(tag));
                     html!{<button onclick={click}>{t(tag)}</button>}
                 })}
               </div>}
             </div>
           </section>
-          <section class="wrap browse" aria-labelledby="results">
+          <section class={classes!("wrap","browse",submitted.then_some("search-results"))} aria-label={t(if submitted{"Search results"}else{"Explore lessons"})}>
+            if submitted {
+                <assistant::Answer key={f.submitted.clone()} subject={f.submitted.clone()} follow_up={f.follow_up.clone()} onask={ask.clone()}/>
+                if total>0 {<h2 class="related">{t("Related lessons")}</h2>}
+            }else{
             if unfiltered { <experience::Today/> }
-            <div class={classes!("row","results-head",(f.asked && !exploring).then_some("answer-head"))}>
-              <h2 id="results" tabindex="-1">{if exploring {t("Explore lessons")} else {t("Search results")}}</h2>
-              if f.asked && !exploring {
-                  <button class="text-link" onclick={clear.clone()}>{t("Clear search")}</button>
-              }else{
+            <div class="row results-head">
+              <h2 id="results">{if exploring {t("Explore lessons")} else {t("Search results")}}</h2>
               <label class="duration">
                 {icon("clock")}
                 <span>{t(match f.minutes {2=>"2 min",3=>"3 min",5=>"4–5 min",_=>"Any duration"})}</span>
@@ -143,13 +183,8 @@ pub fn Explore(props: &ExploreProps) -> Html {
                     <option value="3">{t("3 min")}</option>
                     <option value="5">{t("4–5 min")}</option>
                 </select>
-              </label>}
+              </label>
             </div>
-            if f.asked && !exploring {
-                <p class="submitted">{format!("“{query}”")}</p>
-                <assistant::Answer key={query.to_string()} query={query.to_string()}/>
-                if total>0 {<h2 class="related">{t("Related lessons")}</h2>}
-            }else{
             <div class="topics" role="group" aria-label={t("Topics")}>
             {for TOPICS.into_iter().enumerate().map(|(i,(name,symbol))|{
                 let f=f.clone();
@@ -162,13 +197,16 @@ pub fn Explore(props: &ExploreProps) -> Html {
                 if !exploring {<button class="text-link" onclick={clear.clone()}>{t("Clear search")}</button>}
             </div>
             }
-            if total==0 && (!f.asked || exploring) {
+            if total==0 && !submitted {
                 <div class="empty panel">{icon("search")}
-                 <h3>{t("No lessons found")}</h3><p>{t("Try a shorter phrase like “money” or clear your filters.")}</p>
-                 if !exploring {<button class="primary" onclick={let f=f.clone();Callback::from(move |_|{f.set(Filters{query:f.query.clone(),asked:true,..Default::default()});focus_results()})}>{icon("sparkles")}{t("Ask the assistant")}</button>}
+                 if exploring {
+                    <h3>{t("No lessons found")}</h3><p>{t("Try a shorter phrase like “money” or clear your filters.")}</p>
+                 }else{
+                    <button class="primary" onclick={let query=f.query.clone();ask.reform(move |_|query.clone())}>{icon("search")}{t("Search")}{" “"}{query}{"”"}</button>
+                 }
                  <button class={if exploring{"primary"}else{"text-link wide"}} onclick={clear}>{t("Show all lessons")}</button>
                 </div>
-            } else {
+            } else if total>0 {
               <div class="cards">
                 {for results.into_iter().enumerate().map(|(i,path)|html!{
                     <Card key={path.slug} {path} detailed={!exploring} eager={i<4} best={!exploring && i==0 && total>1}/>

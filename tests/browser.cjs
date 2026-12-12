@@ -252,17 +252,35 @@ async function run() {
     assert.ok(
       await page.evaluate(() => !JSON.stringify([localStorage, sessionStorage]).includes('9999999999')),
     )
-    await link('Assistant').click()
-    await wait('.assistant')
-    await audit('Assistant')
-    await page.locator('.assistant input').fill('How does the stock market work?')
-    await button('Ask').click()
+    await link('Explore').click()
+    await wait('.hero')
+    assert.equal(await page.locator('header nav a').count(), 3)
+    assert.equal(await link('Assistant').count(), 0)
+    assert.equal(await page.getByRole('searchbox').count(), 1)
+    await input.fill('How does the stock market work?')
+    await input.press('Enter')
     await page.locator('.answer-text').getByText('A share is', { exact: false }).waitFor()
     await wait('.external-list')
+    assert.equal(await page.locator('.clips button').count(), 3)
+    assert.equal(await button('Continue learning').getAttribute('aria-expanded'), 'false')
+    assert.ok((await page.locator('.answer-text').innerText()).length <= 181)
+    await button('Watch videos').click()
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'video-results')
+    assert.equal(await button('Continue learning').getAttribute('aria-expanded'), 'false')
+    await audit('Inline search overview')
+    await button('Continue learning').click()
+    await link('Quick Learn').waitFor()
+    await link('Deep Dive').waitFor()
     await button('Show an example').click()
     await page.locator('.answer-text').getByText('Ten shares', { exact: false }).waitFor()
     await button('Give me a task').click()
     await page.locator('.answer-text').getByText('Calculate the value', { exact: false }).waitFor()
+    assert.equal(await input.inputValue(), 'How does the stock market work?')
+    await input.fill('Show an example')
+    await input.press('Enter')
+    await page.locator('.answer-text').getByText('Ten shares', { exact: false }).waitFor()
+    await button('Show less').click()
+    await button('Continue learning').waitFor()
     await page.locator('.clips button').first().click()
     await wait('video')
     await audit('Answer with video')
@@ -277,19 +295,24 @@ async function run() {
     await page.route('https://commons.wikimedia.org/**', (route) =>
       route.fulfill({ json: { query: { pages: { 1: { title: 'File:Stars.webm', index: 1 } } } } }),
     )
-    await page.locator('.assistant input').fill('What is astronomy?')
-    await button('Ask').click()
+    await input.fill('What is astronomy?')
+    await button('Search').click()
     await page.locator('.answer-text').getByText('Astronomy looks at stars.', { exact: false }).waitFor()
     assert.equal(await page.locator('.answer script').count(), 0)
     await page.locator('.external-list a').getByText('Stars', { exact: true }).waitFor()
-    await page.locator('.assistant input').fill('What is Python?')
-    await button('Ask').click()
+    await input.fill('Tell me more about Python')
+    await button('Search').click()
     await page
       .locator('.answer-text')
       .getByText('Python is a programming language', { exact: false })
       .waitFor()
     assert.equal(await page.locator('.answer script').count(), 0)
+    await page.locator('.external-list a').nth(2).waitFor()
     assert.equal(await page.locator('.external-list a').count(), 3)
+    assert.equal(await page.locator('video').count(), 0)
+    await button('Clear search').click()
+    await page.locator('.summary').waitFor({ state: 'detached' })
+    assert.ok(await input.evaluate((field) => document.activeElement === field))
     await link('Explore').click()
     await page.locator('.language-button').click()
     await wait('.languages')
@@ -306,16 +329,22 @@ async function run() {
       if (lang === 'hi') {
         await page.reload()
         await page.locator('html[lang="hi-IN"]').waitFor()
-        await page.locator('.hero input').fill('बजट')
-        await page.locator('.hero input').press('Enter')
-        await wait('.answer-text')
-        assert.match(await page.locator('.answer-text').innerText(), /[\u0900-\u097f]/)
-        await page.locator('.brand').click()
       }
+      await input.fill(lang === 'hi' ? 'बजट' : 'Budget')
+      await input.press('Enter')
+      await wait('.answer-text')
+      if (lang === 'hi') assert.match(await page.locator('.answer-text').innerText(), /[\u0900-\u097f]/)
+      for (const width of [375, 320]) {
+        await page.setViewportSize({ width, height: 815 })
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+        assert.ok(overflow <= 1, lang + ' search overflows by ' + overflow + ' at ' + width)
+      }
+      await page.locator('.brand').click()
+      await page.locator('.summary').waitFor({ state: 'detached' })
       if (lang !== 'en') await page.locator('.language-button').click()
     }
     console.log(
-      'Profiles, preferences, guided finance, video seeking, multilingual layout and assistant passed',
+      'Profiles, preferences, guided finance, video seeking, multilingual layout and inline search passed',
     )
 
     const connected = await newPage()
@@ -343,14 +372,15 @@ async function run() {
       return route.fulfill({
         json: {
           answer: 'A simulated model explanation',
-          next: 'An example exercise',
+          next: payload.previous ? 'Follow-up exercise' : 'An example exercise',
           videoQuery: 'budget lessons',
         },
       })
     })
     await connected.goto(base + '#/assistant')
-    await connected.locator('.assistant input').fill('Budget')
-    await connected.locator('.assistant input').press('Enter')
+    await connected.waitForURL('**/#/')
+    await connected.getByRole('searchbox').fill('Budget')
+    await connected.getByRole('searchbox').press('Enter')
     await connected.getByText('A simulated model explanation').waitFor()
     assert.equal(payload.path, 'budget')
     assert.deepEqual(Object.keys(payload).sort(), [
@@ -364,9 +394,33 @@ async function run() {
       'subject',
     ])
     assert.equal(await connected.locator('.clips button').count(), 3)
-    await connected.route(mock, (route) => route.abort())
-    await connected.locator('.assistant input').fill('Stock market')
-    await connected.locator('.assistant input').press('Enter')
+    assert.equal(await connected.getByText('An example exercise').count(), 0)
+    await connected.getByRole('button', { name: 'Continue learning', exact: true }).click()
+    await connected.getByText('An example exercise').waitFor()
+    await connected.getByRole('button', { name: 'Give me a task' }).click()
+    await connected.getByText('Follow-up exercise').waitFor()
+    assert.equal(payload.previous, 'Budget')
+    assert.equal(payload.question, 'Give me a task')
+    let pending
+    const received = new Promise((resolve) => {
+      pending = resolve
+    })
+    let release
+    const barrier = new Promise((resolve) => {
+      release = resolve
+    })
+    await connected.route(mock, async (route) => {
+      pending()
+      await barrier
+      await route.abort()
+    })
+    await connected.getByRole('searchbox').fill('Stock market')
+    await connected.getByRole('searchbox').press('Enter')
+    await received
+    await connected.getByRole('button', { name: 'Watch videos' }).click()
+    await connected.locator('.clips button').first().click()
+    await connected.locator('video').waitFor()
+    release()
     await connected.getByText('AI is unavailable.', { exact: false }).waitFor()
     assert.match(await connected.locator('.answer-text').innerText(), /ownership stake/)
     console.log('Model handoff, request fields and network fallback passed')

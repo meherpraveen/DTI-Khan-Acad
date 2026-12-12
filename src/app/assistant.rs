@@ -238,7 +238,6 @@ struct Response {
     video_query: String,
     link: String,
     source: String,
-    videos: Vec<External>,
     unavailable: bool,
 }
 #[derive(Clone, PartialEq, Deserialize)]
@@ -248,36 +247,126 @@ struct External {
     url: String,
 }
 
+// Only carry context for standalone follow-ups. A question that names
+// another topic (for example, “Tell me more about Python”) starts fresh.
+pub fn is_followup(q: &str) -> bool {
+    let phrase = q.trim_end_matches(['?', '!', '.', '।']).trim_end();
+    ["Give me a task", "Show an example", "Explain it simply"]
+        .iter()
+        .any(|label| phrase.eq_ignore_ascii_case(&t(label)))
+        || matches!(
+            phrase.to_ascii_lowercase().as_str(),
+            "explain it" | "an example" | "what next" | "tell me more" | "how do i practice"
+        )
+}
+
 #[derive(Properties, PartialEq)]
 pub struct AnswerProps {
-    pub query: String,
-    #[prop_or_default]
-    pub previous: String,
+    pub subject: String,
+    pub follow_up: String,
+    pub onask: Callback<String>,
+}
+
+// Keep video results stable across follow-ups and available while a slower
+// explanation is loading. Only a new subject triggers another media lookup.
+#[derive(Properties, PartialEq)]
+struct MediaProps {
+    subject: String,
+    path: Option<&'static Path>,
+    step: usize,
+    terms: String,
+}
+
+#[component]
+fn Media(props: &MediaProps) -> Html {
+    let videos = use_state(|| None::<Vec<External>>);
+    let request =
+        serde_json::json!({"subject":props.subject,"path":props.path.map_or("",|p|p.slug)})
+            .to_string();
+    {
+        let videos = videos.clone();
+        use_effect_with(request, move |request| {
+            let request = request.clone();
+            spawn_local(async move {
+                let results = find_videos(&request)
+                    .await
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .and_then(|raw| serde_json::from_str::<Vec<External>>(&raw).ok())
+                    .unwrap_or_default();
+                videos.set(Some(results));
+            });
+        });
+    }
+    let link = js_sys::encode_uri_component(&props.terms)
+        .as_string()
+        .unwrap_or_default();
+    html! {
+        <>
+            if let Some(path)=props.path {<Videos {path} first={props.step}/>}
+            else {<h2>{t("Videos to watch")}</h2>}
+            if let Some(list)=videos.as_ref(){
+                if !list.is_empty() {
+                    <div class="external-list">
+                        {for list.iter().map(|r|html!{
+                            <a href={r.url.clone()} target="_blank" rel="noopener noreferrer">
+                            {icon("circle-play")}<span><b>{&r.name}</b><small>{&r.source}</small></span>{icon("arrow-up-right")}
+                            </a>
+                        })}
+                    </div>
+                }
+            }else if props.path.is_none() {
+                <p role="status" class="muted">{t("Loading…")}</p>
+            }
+            <a class="text-link more-videos" href={format!("https://www.youtube.com/results?search_query={link}")} target="_blank" rel="noopener noreferrer">
+                {t("More videos on YouTube")}{icon("external-link")}
+            </a>
+        </>
+    }
 }
 
 #[component]
 pub fn Answer(props: &AnswerProps) -> Html {
     let state = use_store();
-    let query = props.query.trim();
-    let context = props.previous.as_str();
-    let subject = if !context.is_empty() && is_followup(query) {
-        context
+    let subject = props.subject.as_str();
+    let follow_up = !props.follow_up.is_empty();
+    let query = if follow_up {
+        props.follow_up.as_str()
     } else {
-        query
+        subject
     };
     let path = matches(subject).first().copied();
     let step = path.map_or(0, |p| focus_step(p, subject, state.user.count(p) % STEPS));
+    let expanded = use_state(|| follow_up);
+    let toggle = {
+        let expanded = expanded.clone();
+        Callback::from(move |_| expanded.set(!*expanded))
+    };
+    let video_section = use_node_ref();
+    let watch_now = {
+        let video_section = video_section.clone();
+        Callback::from(move |_| {
+            if let Some(el) = video_section.cast::<HtmlElement>() {
+                let _ = el.focus();
+                el.scroll_into_view();
+            }
+        })
+    };
     let remote = use_state(|| None::<Response>);
-    let request = serde_json::json!({
-        "question":query,"previous":context,"subject":subject,"language":locale(),
+    let request=serde_json::json!({
+        "question":query,"previous":if follow_up{subject}else{""},"subject":subject,"language":locale(),
         "level":LEVELS[state.user.prefs.level],"minutes":state.user.prefs.minutes,
         "path":path.map_or("",|p|p.slug),"lesson":path.map_or("",|p|p.lessons[step].title)
-    })
-    .to_string();
+    }).to_string();
     {
         let remote = remote.clone();
+        let expanded = expanded.clone();
         use_effect_with(request, move |request| {
             let request = request.clone();
+            remote.set(None);
+            if follow_up {
+                expanded.set(true);
+            }
             let alive = std::rc::Rc::new(std::cell::Cell::new(true));
             let ok = alive.clone();
             spawn_local(async move {
@@ -304,153 +393,100 @@ pub fn Answer(props: &AnswerProps) -> Html {
     let terms = if response.video_query.is_empty() {
         format!("{} {} tutorial", subject, lang_name())
     } else {
-        response.video_query.clone()
+        response.video_query
     };
-    let link = js_sys::encode_uri_component(&terms)
-        .as_string()
-        .unwrap_or_default();
-    let simple = query == t("Explain it simply") || query.to_lowercase().contains("simply");
-    let is_example = query.to_lowercase().contains("example") || query == t("Show an example");
-    let is_task = query.to_lowercase().contains("practice") || query == t("Give me a task");
-    html! {<section class="answer" aria-label={t("Assistant")}>
-        <div class="summary panel">
-            <div class="source">{icon("sparkles")}<b>{t("Learning assistant")}</b>
-                if !response.link.is_empty(){<a href={response.link.clone()} target="_blank" rel="noopener noreferrer">{source}{icon("arrow-up-right")}</a>}
-                else if path.is_some()||!response.source.is_empty(){<small>{source}</small>}
+    let lesson = path.map(|p| &p.lessons[step]);
+    let lower = query.to_ascii_lowercase();
+    let simple = query == t("Explain it simply") || lower.contains("simply");
+    let example = query == t("Show an example") || lower.contains("example");
+    let task = query == t("Give me a task")
+        || lower.contains("practice")
+        || lower.starts_with("give me a task");
+    let title = if !response.title.is_empty() {
+        response.title
+    } else {
+        lesson.map_or_else(String::new, |l| t(l.title))
+    };
+    let text = if !response.answer.is_empty() {
+        response.answer
+    } else if let Some(l) = lesson {
+        if simple {
+            overview(&t(l.explanation))
+        } else {
+            t(if task {
+                l.task
+            } else if example {
+                l.example
+            } else {
+                l.explanation
+            })
+        }
+    } else {
+        String::new()
+    };
+    let preview = overview(&text);
+    let can_expand = lesson.is_some()
+        || !response.next.is_empty()
+        || !response.link.is_empty()
+        || preview != text
+        || connected();
+    html! {<div class="answer">
+        <section class="summary panel" aria-label={t("Quick overview")}>
+            <div class="source">{icon("sparkles")}<b>{t("Quick overview")}</b>
+                if !response.link.is_empty(){
+                    <a href={response.link.clone()} target="_blank" rel="noopener noreferrer">{&source}{icon("arrow-up-right")}</a>
+                }else if !text.is_empty(){<small>{&source}</small>}
             </div>
             <div aria-live="polite">
-                if pending && (connected()||path.is_none()) {<p class="muted">{t("Looking for a helpful explanation…")}</p>}
-                if response.unavailable {<p class="muted">{t("AI is unavailable. Showing other learning resources.")}</p>}
-                if !response.answer.is_empty() {
-                    if !response.title.is_empty(){<h2>{response.title}</h2>}
-                    <p class="answer-text">{response.answer}</p>
-                    if !response.next.is_empty(){<p class="tip">{response.next}</p>}
-                }else if let Some(p)=path {
-                    <h2>{t(p.lessons[step].title)}</h2>
-                    <p class="answer-text">{if simple{t(p.lessons[step].explanation).split_inclusive(['.','!','।']).take(2).collect::<String>()}else{t(if is_task{p.lessons[step].task}else if is_example{p.lessons[step].example}else{p.lessons[step].explanation})}}</p>
-                    if !is_example && !is_task && !simple {<p class="tip"><b>{t("For example")}</b>{" · "}{t(p.lessons[step].example)}</p>}
-                }else if !pending{
+                if response.unavailable {<small class="muted">{t("AI is unavailable. Showing other learning resources.")}</small>}
+                if !text.is_empty() {
+                    if !title.is_empty() {<h2>{title}</h2>}
+                    <p class="answer-text">{if *expanded{text}else{preview}}</p>
+                }else if pending {
+                    <p class="muted">{t("Looking for a helpful explanation…")}</p>
+                }else{
                     <p>{t("I couldn’t find a reliable overview. Try a shorter topic or use the links below.")}</p>
-                    <a class="text-link" target="_blank" href={format!("https://{}.wikipedia.org/wiki/Special:Search?search={}",locale(),js_sys::encode_uri_component(query))} rel="noopener noreferrer">{t("Search Wikipedia")}{icon("external-link")}</a>
                 }
             </div>
-            if let Some(p)=path {
-                <p class="watch-first">{icon("circle-play")}{t("Watch first")}{" · "}{t(p.lessons[step].title)}</p>
-                <div class="actions">
-                    <a class="primary" href={format!("#/quick/{}/{}",p.slug,step+1)}>{icon("layers")}{t("Quick Learn")}</a>
-                    <a class="secondary" href={format!("#/path/{}",p.slug)}>{icon("route")}{t("Deep Dive")}</a>
-                    if p.slug=="budget"{<a class="text-link" href="#/lab">{icon("calculator")}{t("Practice Lab")}</a>}
-                </div>
-            }
-        </div>
-        if let Some(path)=path { <Videos {path} first={step}/> }
-        else if !pending {<h2>{t("Videos to watch")}</h2>}
-        if !response.videos.is_empty() {
-            <div class="external-list">
-            {for response.videos.into_iter().map(|r|html!{
-                <a href={r.url} target="_blank" rel="noopener noreferrer">
-                {icon("circle-play")}<span><b>{r.name}</b><small>{r.source}</small></span>{icon("arrow-up-right")}
-                </a>
-            })}
-            </div>
-        }
-        <a class="text-link" href={format!("https://www.youtube.com/results?search_query={link}")} target="_blank" rel="noopener noreferrer">
-            {t("More videos on YouTube")}{icon("external-link")}
-        </a>
-    </section>}
-}
-
-fn is_followup(q: &str) -> bool {
-    [
-        t("Give me a task"),
-        t("Show an example"),
-        t("Explain it simply"),
-    ]
-    .contains(&q.to_string())
-        || [
-            "give me",
-            "explain it",
-            "more about",
-            "an example",
-            "what next",
-            "tell me more",
-            "how do i practice",
-        ]
-        .iter()
-        .any(|p| q.to_lowercase().starts_with(p))
-}
-
-#[component]
-pub fn Assistant() -> Html {
-    let state = use_store();
-    let input = use_node_ref();
-    let query = use_state(|| (String::new(), String::new()));
-    let ask = {
-        let query = query.clone();
-        let input = input.clone();
-        Callback::from(move |text: String| {
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                return;
-            }
-            let previous = if is_followup(trimmed) {
-                if query.1.is_empty() {
-                    query.0.clone()
-                } else {
-                    query.1.clone()
+            <div class="actions overview-actions">
+                if can_expand && (!pending || path.is_some()) && (!response.source.is_empty() || path.is_some()){
+                    <button type="button" class="primary" aria-expanded={expanded.to_string()} aria-controls="more-learning" onclick={toggle}>
+                        {t(if *expanded{"Show less"}else{"Continue learning"})}{icon("chevron-down")}
+                    </button>
+                }else if !pending{
+                    <a class="secondary" target="_blank" href={if response.link.is_empty(){format!("https://{}.wikipedia.org/wiki/Special:Search?search={}",locale(),js_sys::encode_uri_component(subject))}else{response.link.clone()}} rel="noopener noreferrer">{t("Search Wikipedia")}{icon("external-link")}</a>
                 }
-            } else {
-                String::new()
-            };
-            query.set((trimmed.into(), previous));
-            if let Some(el) = input.cast::<HtmlInputElement>() {
-                el.set_value("");
-            }
-        })
-    };
-    let submit = {
-        let ask = ask.clone();
-        let input = input.clone();
-        Callback::from(move |e: SubmitEvent| {
-            e.prevent_default();
-            if let Some(el) = input.cast::<HtmlInputElement>() {
-                ask.emit(el.value())
-            }
-        })
-    };
-    let empty = query.0.is_empty();
-    let pick = state.user.next().unwrap_or_else(|| state.user.pick());
-    let topic = pick.lessons[state.user.count(pick) % STEPS].title;
-    let suggests = if empty {
-        vec![topic, "Stock market", "Excel", "Mindfulness"]
-    } else {
-        vec!["Show an example", "Give me a task", "Explain it simply"]
-    };
-    html! {<div class="assistant wrap space">
-        <div class="assistant-intro">
-            <span class="eyebrow">{icon("sparkles")}{t("Learning assistant")}</span>
-            <h1>{t(if empty{"What are you curious about?"}else{"Ask another question"})}</h1>
-            <form class="searchbox" role="search" onsubmit={submit}>
-                {icon("search")}
-                <input ref={input} type="search" aria-label={t("Ask a question")} placeholder={t("Ask about any topic…")} autocomplete="off" required=true maxlength="180"/>
-                <button class="submit" type="submit" aria-label={t("Ask")}>{icon("arrow-right")}</button>
-            </form>
-            <small>{t(if connected(){"Questions go to the AI service. Check important facts and leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
-            if empty || connected() || !matches(if is_followup(&query.0){&query.1}else{&query.0}).is_empty(){
-                <div class="choices">{for suggests.into_iter().map(|s|{
-                    let ask=ask.clone();
-                    html!{<button onclick={Callback::from(move |_|ask.emit(t(s)))}>{t(s)}</button>}
-                })}</div>
-            }
-        </div>
-        if !empty {
-            <div class="row asked"><h2>{&query.0}</h2>
-                <button class="text-link" onclick={let query=query.clone();Callback::from(move |_|query.set(Default::default()))}>{t("Clear")}</button>
+                <button type="button" class="secondary" onclick={watch_now} aria-controls="video-results">{icon("circle-play")}{t("Watch videos")}</button>
             </div>
-            <Answer key={format!("{}-{}",query.0,query.1)} query={query.0.clone()} previous={query.1.clone()}/>
-        }else{
-            <experience::LabLink/>
-            <Videos path={pick} first={state.user.count(pick)%STEPS}/>
-        }
+            <div id="more-learning" hidden={!*expanded}>
+                if *expanded {
+                    if !response.next.is_empty(){<p class="tip">{response.next}</p>}
+                    else if let Some(l)=lesson {
+                        if !example && !task {<p class="tip"><b>{t("For example")}</b>{" · "}{t(l.example)}</p>}
+                    }
+                    if let Some(p)=path{
+                        <div class="learning-links">
+                            <a class="text-link" href={format!("#/quick/{}/{}",p.slug,step+1)}>{icon("layers")}{t("Quick Learn")}</a>
+                            <a class="text-link" href={format!("#/path/{}",p.slug)}>{icon("route")}{t("Deep Dive")}</a>
+                            if p.slug=="budget"{<a class="text-link" href="#/lab">{icon("calculator")}{t("Practice Lab")}</a>}
+                        </div>
+                    }
+                    if !response.link.is_empty(){
+                        <a class="text-link" href={response.link} target="_blank" rel="noopener noreferrer">{t("Continue learning")}{" · Wikipedia"}{icon("external-link")}</a>
+                    }
+                    if path.is_some() || connected(){
+                        <div class="choices follow-ups" role="group" aria-label={t("Ask another question")}>
+                        {for ["Show an example","Give me a task","Explain it simply"].into_iter().map(|label|{
+                            let onclick=props.onask.reform(move |_|t(label));
+                            html!{<button {onclick} aria-pressed={(props.follow_up==t(label)).to_string()}>{t(label)}</button>}
+                        })}
+                        </div>
+                    }
+                }
+            </div>
+        </section>
+        <section id="video-results" tabindex="-1" ref={video_section} aria-label={t("Videos to watch")}>
+            <Media subject={props.subject.clone()} {path} {step} {terms}/>
+        </section>
     </div>}
 }

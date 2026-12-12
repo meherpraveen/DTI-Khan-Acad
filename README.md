@@ -8,9 +8,9 @@ A free, independent learning app built with Rust, Yew and WebAssembly. Search fo
 
 1. Browse as a guest or open **Sign in → New here? Create a profile**. Use a test username and a fictional Indian-format mobile number. You can switch the language in the header.
 2. Select **Personalise**. Choose interests, a goal, familiarity, preferred format and the time you have. You can change them later. Picking two minutes brings up flashcards or a due review. Five minutes starts a short lesson, ten takes you into a lesson with practice, and twenty or more opens the connected path.
-3. Search for “How do I start budgeting?” and submit. Try the [budget path](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget), then open the [Practice Lab](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab). The starting ₹46,000 allocation leaves ₹4,000. Set personal expenses to ₹15,000 to see a ₹5,000 shortfall. All figures are examples.
+3. Search for “How do I start budgeting?” and choose **Continue learning**. Try the [budget path](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget), then open the [Practice Lab](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab). The starting ₹46,000 allocation leaves ₹4,000. Set personal expenses to ₹15,000 to see a ₹5,000 shortfall. All figures are examples.
 4. Answer a practice question, leave the lesson and open **My learning**. Correct answers unlock further practice. Quick previews can explain later concepts without granting mastery. The next finance path covers emergency savings, interest and shares.
-5. Open the [assistant](https://meherpraveen.github.io/DTI-Khan-Acad/#/assistant) and ask “How does the stock market work?” Try a follow-up and a 40-second clip. For topics outside the catalogue, try “What is photosynthesis?” or “Astronomy”.
+5. Search for “How does the stock market work?” on [Explore](https://meherpraveen.github.io/DTI-Khan-Acad/). **Continue learning** expands the short overview with examples, follow-up prompts and lesson links. **Watch videos** jumps directly to the clips, which load independently of the explanation. For topics outside the catalogue, try “What is photosynthesis?” or “Astronomy”.
 
 The prototype brief informed the time choices, optional onboarding, finance lab and distinction between a quick explanation and an ordered course. Actual adoption, retention and language quality still need evaluation with adult learners.
 
@@ -29,7 +29,7 @@ The design thinking guide describes 17 learner stories. People balanced work and
 
 The recommender scores topic and goal matches, familiarity, available time, bookmarks and the last four visited paths. It prioritises unfinished learning, keeps the current path in a separate resume card and lowers the priority of completed paths. Successful practice on different days expands the suggested review interval from one day to three, seven and fourteen days. No missed day removes mastery. This is a deterministic local ranking algorithm.
 
-## Assistant and videos
+## Search recommendations and videos
 
 The default build works without credentials. It matches local lessons and authored introductions, offers examples and practice for supported topics, and links to curated YouTube videos. Questions outside the library can trigger requests to Wikipedia for a summary and Wikimedia Commons for related videos. The app links to the source article and the original media pages. Wikipedia extracts are provided by Wikipedia contributors under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) and may be shortened. Some questions have no reliable result. A language-specific YouTube search is available in that case. Availability, accuracy and language of external content vary.
 
@@ -50,7 +50,7 @@ npx wrangler@4 secret put OPENROUTER_API_KEY
 ```
 
 3. Append `/ask` to the HTTPS Worker URL printed by Wrangler. Save this **public URL only** as the GitHub Actions repository variable `ASSISTANT_URL` and rerun **Test and deploy to GitHub Pages** on main. A local build can also use `ASSISTANT_URL=https://your-worker.example/ask bash scripts/build.sh` with a matching development origin.
-4. Submit an assistant question and check for **Muse Spark** above the answer. On timeout, missing credentials, rate limits or invalid output, the app labels the fallback. To disable the integration, clear the repository variable and rebuild.
+4. Submit a search and check for **Muse Spark** above the answer. On timeout, missing credentials, rate limits or invalid output, the app labels the fallback. To disable the integration, clear the repository variable and rebuild.
 
 Do not commit the key, put it in JavaScript, or enter it in the learning app. The proxy checks browser origin, limits input and output, fixes the model ID and returns only text. Links are assembled by the app. Origin checks and rate limits cannot prevent every form of abuse of a public endpoint. Configure provider spending limits and review data retention and the contributor model's terms before connecting real learners.
 

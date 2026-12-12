@@ -44,7 +44,14 @@ fn mastered(done: usize) -> String {
     }
 }
 fn page() -> String {
-    window().location().hash().unwrap_or_default()
+    let location = window().location();
+    let hash = location.hash().unwrap_or_default();
+    // Keep bookmarks from the first prototype useful.
+    if route(&hash).as_slice() == ["assistant"] {
+        let _ = location.replace("#/");
+        return "#/".into();
+    }
+    hash
 }
 fn route(raw: &str) -> Vec<&str> {
     raw.trim_start_matches('#')
@@ -58,7 +65,6 @@ fn heading(raw: &str) -> Text {
         ["learning", ..] => "My learning",
         ["progress"] => "Progress",
         ["review"] => "Quick review",
-        ["assistant"] => "Assistant",
         ["path", id] | ["quick", id, ..] => find(id).map_or("Explore", |p| p.name),
         ["lab"] => "Practice Lab",
         ["lesson", id, step, ..] => find(id)
@@ -129,7 +135,6 @@ pub fn App() -> Html {
     let r = route(&current);
     let content = match r.as_slice() {
         [""] | ["explore"] => html! {<Explore filters={filters.clone()}/>},
-        ["assistant"] => html! {<assistant::Assistant/>},
         ["path", slug] => {
             find(slug).map_or_else(missing, |path| html! {<experience::Overview {path}/>})
         }
@@ -164,8 +169,6 @@ pub fn App() -> Html {
     let home = matches!(r[0], "" | "explore");
     let active = if home {
         0
-    } else if r[0] == "assistant" {
-        3
     } else if r[0] == "progress" {
         2
     } else {
@@ -197,7 +200,7 @@ pub fn App() -> Html {
                 <span>{"Khan Academy "}<span class="adult">{"for Adults"}</span></span>
               </a>
               <nav aria-label={t("Main")}>
-                {for [("Explore","#/","compass"),("My learning","#/learning","book-open"),("Progress","#/progress","chart-no-axes-column-increasing"),("Assistant","#/assistant","sparkles")].into_iter().enumerate().map(|(i,(label,href,symbol))|html!{
+                {for [("Explore","#/","compass"),("My learning","#/learning","book-open"),("Progress","#/progress","chart-no-axes-column-increasing")].into_iter().enumerate().map(|(i,(label,href,symbol))|html!{
                     <a {href} onclick={(i==0).then(||reset.clone())} aria-current={(i==active).then_some("page")}>{icon(symbol)}{t(label)}</a>
                 })}
               </nav>

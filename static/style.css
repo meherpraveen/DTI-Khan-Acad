@@ -2732,21 +2732,9 @@ dialog .wide {
 .flip .icon {
   flex-shrink: 0;
 }
-.assistant,
 .path-overview {
   max-width: 924px;
 }
-.assistant-intro {
-  text-align: center;
-  margin: 4px auto 36px;
-  padding: 32px 20px;
-  border-radius: 24px;
-  background: linear-gradient(125deg, var(--mint), var(--soft) 55%, var(--mint));
-}
-.assistant-intro h1 {
-  margin: 10px 0 24px;
-}
-.assistant-intro small,
 .watch small,
 .external-list small,
 .lab-recall small {
@@ -2755,28 +2743,6 @@ dialog .wide {
   margin-top: 6px;
   font-size: 0.81rem;
   line-height: 1.5;
-}
-.assistant-intro small {
-  margin-top: 16px;
-}
-.assistant-intro .choices {
-  justify-content: center;
-  margin-top: 16px;
-}
-.assistant-intro .choices button {
-  background: var(--paper);
-  font-size: 0.85rem;
-  border-radius: 22px;
-  padding: 8px 14px;
-  border-color: var(--line);
-}
-.asked {
-  align-items: baseline;
-  margin-bottom: 18px;
-  overflow-wrap: anywhere;
-}
-.asked button {
-  flex: none;
 }
 .answer {
   margin-bottom: 12px;
@@ -2809,7 +2775,7 @@ dialog .wide {
 }
 .summary h2,
 .watch h2,
-.answer > h2 {
+#video-results > h2 {
   font-size: 1.42rem;
 }
 .answer-text,
@@ -2838,7 +2804,7 @@ dialog .wide {
   margin: -12px 0 14px;
 }
 .watch,
-.answer > h2 {
+#video-results > h2 {
   margin: 24px 0 16px;
 }
 .clips {
@@ -2874,14 +2840,6 @@ dialog .wide {
   width: 100%;
   object-fit: cover;
   z-index: -1;
-}
-.scene-1 img {
-  transform: scale(1.45);
-  transform-origin: bottom right;
-}
-.scene-2 img {
-  transform: scale(1.75);
-  transform-origin: top left;
 }
 .thumb span {
   display: grid;
@@ -3282,7 +3240,7 @@ html:not(:lang(en)) .meta {
 @media (max-width: 700px) {
   .bar nav,
   html:not(:lang(en)) .bar nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
   }
   .bar nav .icon {
@@ -3325,24 +3283,6 @@ html:not(:lang(en)) .meta {
     grid-row: 1;
     max-height: 160px;
     object-fit: cover;
-  }
-  .assistant-intro {
-    margin: 0 -5.55% 24px;
-    border-radius: 0;
-    padding: 28px 5%;
-  }
-  .assistant.space {
-    padding-top: 0;
-  }
-  .assistant-intro h1 {
-    font-size: 1.85rem;
-  }
-  .assistant-intro .choices {
-    gap: 6px;
-  }
-  .assistant-intro .choices button {
-    padding: 7px 12px;
-    font-size: 0.81rem;
   }
   .actions,
   .lesson-formats {
@@ -3425,18 +3365,6 @@ html:not(:lang(en)) .meta {
     padding: 16px;
   }
 }
-.watch-first {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--green);
-  margin-top: 16px;
-  font-size: 0.94rem;
-  font-weight: 660;
-}
-.watch-first .icon {
-  flex: none;
-}
 .playing {
   scroll-margin-top: 16px;
 }
@@ -3479,7 +3407,7 @@ html:not(:lang(en)) .meta {
   z-index: 1;
 }
 @media (max-width: 540px) {
-  html:not(:lang(en)) .hero h1 {
+  html:not(:lang(en)) .hero h1:not(.sr) {
     width: 100%;
     max-width: 100%;
     font-size: clamp(1.36rem, 6vw, 1.65rem);
@@ -3504,15 +3432,6 @@ html:not(:lang(en)) .meta {
   color: var(--body);
   font-size: 0.82rem;
 }
-.submitted {
-  color: var(--muted);
-  margin: 0 0 20px;
-  overflow-wrap: anywhere;
-  font-size: 1.08rem;
-}
-.answer-head {
-  margin-bottom: 8px;
-}
 .empty .text-link {
   display: flex;
   margin-inline: auto;
@@ -3534,4 +3453,146 @@ html:not(:lang(en)) .meta {
   overflow-wrap: anywhere;
   flex-wrap: wrap;
   max-width: 100%;
+}
+
+/* Keep the original search field in place while the results are open. */
+.hero.search-strip {
+  min-height: 0;
+  padding: 22px 0;
+  background: var(--mint);
+  border-bottom: 1px solid var(--line);
+}
+.search-strip .hero-body {
+  width: var(--page);
+}
+.search-strip .searchbox {
+  min-height: 58px;
+  padding-block: 6px;
+  padding-right: 6px;
+  max-width: 800px;
+}
+.search-strip .submit {
+  width: 44px;
+  height: 44px;
+}
+.browse.search-results {
+  max-width: 1016px;
+  padding-top: 26px;
+}
+.search-results .cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
+.summary.panel {
+  padding: clamp(18px, 2vw, 26px) clamp(18px, 2.5vw, 30px);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--mint) 59%, var(--paper)), var(--paper));
+  border: 1px solid color-mix(in srgb, var(--green) 14%, var(--line));
+  box-shadow: none;
+}
+.summary .source {
+  font-size: 0.9rem;
+  margin-bottom: 10px;
+}
+.summary .answer-text {
+  max-width: 86ch;
+  margin-top: 6px;
+  line-height: 1.55;
+}
+.summary .overview-actions {
+  gap: 10px;
+  margin-top: 16px;
+}
+.overview-actions button {
+  padding: 10px 18px;
+  min-height: 44px;
+  font-size: 0.915rem;
+}
+.overview-actions .chevron-down {
+  width: 17px;
+  transition: transform var(--fast);
+}
+.overview-actions [aria-expanded='true'] .chevron-down {
+  transform: rotate(180deg);
+}
+#more-learning:not([hidden]) {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 4px;
+}
+.learning-links {
+  display: flex;
+  gap: 4px 24px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.follow-ups button {
+  border-radius: 24px;
+  background: var(--paper);
+  font-size: 0.86rem;
+}
+#video-results {
+  scroll-margin-top: 22px;
+}
+#video-results:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+#video-results .watch {
+  margin-top: 28px;
+}
+.more-videos {
+  text-align: left;
+}
+@media (max-width: 700px) {
+  .hero.search-strip {
+    padding-block: 14px;
+  }
+  .browse.search-results {
+    padding-top: 16px;
+  }
+  .overview-actions button {
+    font-size: 0.82rem;
+    padding: 9px 12px;
+    flex: 1 1 auto;
+    gap: 5px;
+  }
+  .summary .overview-actions {
+    gap: 8px;
+  }
+  .summary .source {
+    font-size: 0.84rem;
+    gap: 6px;
+  }
+  .summary .source small,
+  .summary .source a {
+    font-size: 0.76rem;
+  }
+  .summary h2,
+  #video-results > h2,
+  .watch h2 {
+    font-size: 1.17rem;
+  }
+  .summary .answer-text {
+    font-size: 0.95rem;
+  }
+  .summary.panel {
+    padding: 17px 16px;
+  }
+  .follow-ups button {
+    flex-grow: 1;
+  }
+  #video-results .watch {
+    margin-top: 22px;
+  }
+  .learning-links {
+    gap: 3px 14px;
+  }
+}
+@media (max-width: 385px) {
+  .overview-actions button {
+    padding-inline: 10px;
+  }
+  .overview-actions .chevron-down {
+    display: none;
+  }
 }

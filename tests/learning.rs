@@ -170,7 +170,9 @@ fn translations_cover_all_lessons_and_keep_answers_distinct() {
             "Deep Dive",
             "Learning language",
             "Explore",
-            "Assistant",
+            "Quick overview",
+            "Watch videos",
+            "Show less",
             "Learning preferences",
         ] {
             assert_ne!(words[key], key, "{language} {key}");
@@ -210,4 +212,25 @@ fn translations_cover_all_lessons_and_keep_answers_distinct() {
             }
         }
     }
+}
+
+#[test]
+fn previews_preserve_numbers_and_stop_at_a_sentence_or_word_boundary() {
+    use adult_learning::catalog::overview;
+    assert_eq!(
+        overview("Pay ₹5.50 now. Save ₹2.50. Another step."),
+        "Pay ₹5.50 now. Save ₹2.50."
+    );
+    assert_eq!(
+        overview("पहले बजट बनाएँ। फिर खर्च जोड़ें। अपने लक्ष्य लिखें।"),
+        "पहले बजट बनाएँ। फिर खर्च जोड़ें।"
+    );
+    assert_eq!(
+        overview(&format!("एक उदाहरण। {}", "a longer sentence ".repeat(20))),
+        "एक उदाहरण।"
+    );
+    assert_eq!(overview(&"अ".repeat(200)).chars().count(), 181);
+    let long = overview(&"long example ".repeat(60));
+    assert!(long.chars().count() <= 181);
+    assert!(long.ends_with("example…") || long.ends_with("long…"));
 }

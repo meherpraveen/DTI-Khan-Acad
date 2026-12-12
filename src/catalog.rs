@@ -97,3 +97,34 @@ pub fn search(query: &str) -> Vec<&'static Path> {
 }
 
 include!("lessons.rs");
+
+/// Keep the search preview short. Stop at whole words (including Indic vowel
+/// marks) and keep numbers with decimal points intact.
+pub fn overview(text: &str) -> String {
+    let mut preview = String::new();
+    let mut first_end = None;
+    for word in text.split_whitespace() {
+        if preview.chars().count() + word.chars().count() + usize::from(!preview.is_empty()) > 180 {
+            if let Some(end) = first_end {
+                preview.truncate(end);
+            } else {
+                if preview.is_empty() {
+                    preview.extend(word.chars().take(180));
+                }
+                preview.push('…');
+            }
+            break;
+        }
+        if !preview.is_empty() {
+            preview.push(' ');
+        }
+        preview.push_str(word);
+        if word.ends_with(['.', '!', '?', '।', '。']) {
+            if first_end.is_some() {
+                break;
+            }
+            first_end = Some(preview.len());
+        }
+    }
+    preview
+}
