@@ -58,12 +58,33 @@ async function run() {
     )
     console.log('Cold homepage resource bytes', coldBytes)
     assert.ok(coldBytes > 0 && coldBytes < 2_000_000, 'Keep uncompressed initial resources under 2 MB')
-    const prompt = 'What do you want to learn today?'
-    const mainSearch = page.getByRole('searchbox', { name: prompt, exact: true })
+    const headline = 'What do you want to learn?'
+    const prompt = 'Ask a question or find a lesson…'
+    const mainSearch = page.getByRole('searchbox', { name: 'Search lessons', exact: true })
+    const title = page.getByRole('heading', { name: headline, exact: true })
+    const subtitle = page.getByText('Free, bite-sized lessons for everyday life.', { exact: true })
     assert.equal(await mainSearch.getAttribute('placeholder'), prompt)
-    const searchBox = await mainSearch.boundingBox()
-    assert.ok(searchBox.y + searchBox.height < (await link('Plan my month').boundingBox()).y)
+    const popular = page.locator('.hero .popular')
+    assert.deepEqual(await popular.locator('button').allTextContents(), [
+      'Journaling',
+      'Excel',
+      'Sewing',
+      'Stock market',
+    ])
+    // Keep the heading outside the input and the shortcuts below it, as in ebf43cf.
+    const banner = [title, subtitle, mainSearch, popular, link('Plan my month')]
+    let bottom = 0
+    for (const part of banner) {
+      const box = await part.boundingBox()
+      assert.ok(box && box.y >= bottom, 'Homepage elements should be visible and vertically ordered')
+      bottom = box.y + box.height
+    }
     await audit('Homepage search and salary planner')
+    await popular.getByRole('button', { name: 'Journaling' }).click()
+    await wait('.answer-text')
+    assert.equal(await mainSearch.inputValue(), 'Journaling')
+    await button('Clear search').click()
+    await title.waitFor()
     await link('Plan my month').click()
     await page.getByText('Remaining ₹6,000').waitFor()
     const daily = page.locator('.plan-amount')
@@ -435,8 +456,10 @@ async function run() {
       await page.locator('html[lang="' + lang + '-IN"]').waitFor()
       await page.locator('dialog').waitFor({ state: 'detached' })
       const localPrompt = await input.getAttribute('placeholder')
-      assert.equal(await page.locator('.search-prompt label').innerText(), localPrompt)
+      const localTitle = await page.locator('.hero-body > h1').innerText()
+      assert.equal(localTitle === headline, lang === 'en')
       assert.equal(localPrompt === prompt, lang === 'en')
+      assert.notEqual(localTitle, localPrompt)
       for (const width of [320, 375, 768, 1024, 1366]) {
         await page.setViewportSize({ width, height: 815 })
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)

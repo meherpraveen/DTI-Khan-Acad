@@ -382,7 +382,7 @@
   font-size: 1.33rem;
   color: var(--body);
 }
-main:has(.learn-today),
+main:has(.home-tools),
 main:has(.payday-page) {
   container: money / inline-size;
 }
@@ -416,91 +416,6 @@ main:has(.payday-page) {
   }
 }
 
-/* The prompt and input share a grid cell so long translations can wrap
-   while the text field keeps a single line and native keyboard controls. */
-.search-entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-.search-entry input,
-.search-entry .search-prompt {
-  grid-area: 1 / 1;
-  width: 100%;
-  height: 100%;
-  min-height: 44px;
-  text-overflow: ellipsis;
-}
-.search-entry input {
-  z-index: 1;
-}
-.hero.learn-today {
-  --banner: #def4ea;
-  min-height: clamp(214px, 18vw, 295px);
-  padding-block: 32px;
-  background-size: 100% auto;
-  background-position: center 78%;
-}
-.learn-today .hero-body {
-  width: min(61%, 800px);
-}
-.learn-today .searchbox {
-  min-height: 82px;
-  padding: 10px 12px 10px 26px;
-  width: 100%;
-}
-.learn-today .submit {
-  width: 56px;
-  height: 56px;
-}
-.learn-today .searchbox > .icon {
-  width: 27px;
-  height: 27px;
-  color: var(--green);
-}
-.learn-today .searchbox input {
-  font-size: 1.17rem;
-  padding-inline: 18px;
-}
-.learn-today .searchbox input::placeholder {
-  color: transparent;
-}
-.learn-today .search-entry .search-prompt,
-html:not(:lang(en)) .learn-today .search-entry .search-prompt {
-  color: var(--ink);
-  font-size: clamp(1.5rem, 2.37vw, 2.12rem);
-  padding: 4px 12px 7px;
-  margin: 0;
-  max-width: none;
-  display: grid;
-  align-items: center;
-  text-align: center;
-  line-height: 1.26;
-  text-wrap: balance;
-  pointer-events: none;
-  overflow-wrap: anywhere;
-}
-html:not(:lang(en)) .learn-today .search-entry .search-prompt {
-  font-size: clamp(1.25rem, 2vw, 1.8rem);
-  line-height: 1.5;
-}
-.learn-today .search-entry input:not(:placeholder-shown) + .search-prompt {
-  color: transparent;
-  clip-path: inset(50%);
-}
-.learn-today .hero-body > p,
-.learn-today .hero-body > .search-privacy {
-  margin: 18px auto 0;
-  max-width: 100%;
-  color: var(--body);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-.learn-today .hero-body > .search-privacy {
-  font-size: 0.86rem;
-}
 .payday-hero {
   margin-top: 30px;
   display: grid;
@@ -567,28 +482,11 @@ html:not(:lang(en)) .learn-today .search-entry .search-prompt {
   flex-shrink: 0;
 }
 @media (prefers-color-scheme: dark) {
-  .hero.learn-today {
-    --banner: #133c32;
-    background-size:
-      cover,
-      100% auto;
-  }
   .payday-hero {
     background: #293328;
   }
 }
 @container money (max-width:58rem) {
-  .learn-today .hero-body {
-    width: 66%;
-  }
-  .learn-today .searchbox {
-    min-height: 70px;
-    padding: 7px 8px 7px 17px;
-  }
-  .learn-today .submit {
-    width: 48px;
-    height: 48px;
-  }
   .payday-hero {
     gap: 17px;
     padding-inline: 19px;
@@ -599,46 +497,6 @@ html:not(:lang(en)) .learn-today .search-entry .search-prompt {
   }
 }
 @container money (max-width:44rem) {
-  .hero.learn-today {
-    padding-block: 30px clamp(66px, 14vw, 90px);
-    min-height: 0;
-    background-position: center bottom;
-    background-size:
-      cover,
-      100% auto;
-    background-image: linear-gradient(180deg, var(--banner) 44%, transparent 86%), url(images/learn.webp);
-  }
-  .learn-today .hero-body,
-  html:not(:lang(en)) .learn-today .hero-body {
-    width: var(--page);
-  }
-  .learn-today .searchbox {
-    padding: 6px 8px 6px 16px;
-  }
-  .learn-today .searchbox > .icon {
-    width: 22px;
-    height: 22px;
-  }
-  .learn-today .submit {
-    width: 44px;
-    height: 44px;
-  }
-  .learn-today .searchbox input {
-    font-size: 1rem;
-    padding-inline: 8px;
-  }
-  .learn-today .search-entry .search-prompt,
-  html:not(:lang(en)) .learn-today .search-entry .search-prompt {
-    font-size: clamp(1.15rem, 4.75vw, 1.38rem);
-    padding-inline: 6px;
-  }
-  .learn-today .hero-body > p,
-  .learn-today .hero-body > .search-privacy {
-    margin-top: 12px;
-    font-size: 0.86rem;
-    max-width: 61%;
-    text-wrap: balance;
-  }
   .payday-hero {
     margin-top: 20px;
     padding: 18px;
@@ -690,18 +548,6 @@ html:not(:lang(en)) .learn-today .search-entry .search-prompt {
   }
 }
 @container money (max-width:22rem) {
-  .learn-today .searchbox {
-    padding-left: 9px;
-  }
-  .learn-today .searchbox > .icon {
-    display: none;
-  }
-  .learn-today .search-entry .search-prompt {
-    font-size: 1.06rem;
-  }
-  .learn-today .search-entry .search-prompt span {
-    white-space: normal;
-  }
   .payday-start small {
     flex-basis: auto;
   }
@@ -713,17 +559,8 @@ html:not(:lang(en)) .learn-today .search-entry .search-prompt {
   }
 }
 @container money (max-width:18rem) {
-  .learn-today .search-entry .search-prompt span svg,
   .wallet-art {
     display: none;
-  }
-  .hero.learn-today {
-    background: var(--banner);
-    padding-block: 24px;
-  }
-  .learn-today .hero-body > p,
-  .learn-today .hero-body > .search-privacy {
-    max-width: 100%;
   }
   .payday-hero {
     grid-template-columns: minmax(0, 1fr);

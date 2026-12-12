@@ -165,7 +165,10 @@ fn translations_cover_all_lessons_and_keep_answers_distinct() {
         let words: std::collections::BTreeMap<String, String> =
             serde_json::from_str(&data).unwrap();
         for key in [
-            "What do you want to learn today?",
+            "What do you want to learn?",
+            "Ask a question or find a lesson…",
+            "Free, bite-sized lessons for everyday life.",
+            "Popular",
             "First salary",
             "Make your salary last.",
             "Find your daily spending limit and see how a surprise bill changes it.",

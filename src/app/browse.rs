@@ -139,7 +139,6 @@ pub fn Explore(props: &ExploreProps) -> Html {
     // Keep the search box still while typing, even when there are no matches.
     let landing = !submitted && !props.library;
     let home = exploring && landing;
-    let prompt = t("What do you want to learn today?");
     let paths = if home {
         ["budget", "payments", "investing", "discount"]
             .into_iter()
@@ -170,24 +169,16 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let unfiltered = exploring && f.topic == 0 && f.minutes == 0;
     html! {
         <>
-          <section class={classes!("hero",if landing {"learn-today"} else {"search-strip"})} aria-label={t("Find a lesson")}>
+          <section class={classes!("hero",submitted.then_some("search-strip"))} aria-label={t("Find a lesson")}>
             <div class="hero-body">
-              if submitted { <h1 class="sr" tabindex="-1" ref={heading}>{t("Search results")}{" · "}{query}</h1> }
-              else if props.library {<h1 class="sr">{t("Explore lessons")}</h1>}
+              if submitted { <h1 class="sr" tabindex="-1" ref={heading}>{t("Search results")}{" · "}{query}</h1> }else{
+              <h1>if locale()=="en" {{"What do you want to "}<span>{"learn?"}
+                <svg viewBox="0 0 164 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 Q66 -3 157 6 Q165 8 157 9 Q79 5 6 14 Q-1 14 3 10" fill="currentColor"/></svg>
+              </span>}else{{t("What do you want to learn?")}}</h1>
+              <p>{t("Free, bite-sized lessons for everyday life.")}</p>}
               <form role="search" class="searchbox" {onsubmit}>
                 {icon("search")}
-                <div class="search-entry">
-                  <input id="lesson-search" aria-label={(!landing).then(||t("Search lessons"))} ref={input} type="search" maxlength="180" enterkeyhint="search" placeholder={prompt.clone()} autocomplete="off" value={f.query.clone()} oninput={change}/>
-                  if landing {
-                    <h1 class="search-prompt">
-                      <label for="lesson-search">
-                        if locale()=="en" {{"What do you want to "}<span>{"learn today?"}
-                          <svg viewBox="0 0 164 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 Q66 -3 157 6 Q165 8 157 9 Q79 5 6 14 Q-1 14 3 10" fill="currentColor"/></svg>
-                        </span>} else {{&prompt}}
-                      </label>
-                    </h1>
-                  }
-                </div>
+                <input aria-label={t("Search lessons")} ref={input} type="search" maxlength="180" enterkeyhint="search" placeholder={t("Ask a question or find a lesson…")} autocomplete="off" value={f.query.clone()} oninput={change}/>
                 if !f.query.is_empty() {
                   <button type="button" class="circle" aria-label={t("Clear search")} onclick={clear.clone()}>{icon("x")}</button>
                 }
@@ -195,9 +186,13 @@ pub fn Explore(props: &ExploreProps) -> Html {
               </form>
               if (!submitted && !exploring) || (submitted && f.query != f.submitted) {
                 <small class="search-privacy">{t(if connected(){"OpenRouter and Meta receive your questions. Leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
-              } else if landing {
-                <p>{t("Free, bite-sized lessons for everyday life.")}</p>
-              }
+              }else if !submitted {
+              <div class="popular"><span>{t("Popular")}</span>
+                {for ["Journaling","Excel","Sewing","Stock market"].into_iter().map(|tag|{
+                    let click=ask.reform(move |_|t(tag));
+                    html!{<button onclick={click}>{t(tag)}</button>}
+                })}
+              </div>}
             </div>
           </section>
           if home {
