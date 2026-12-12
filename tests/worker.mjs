@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import worker from '../worker/assistant.mjs'
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
 
 const origin = 'https://meherpraveen.github.io'
 const env = {
@@ -29,16 +31,23 @@ const ask = (input = body, options = {}, overrides = {}) =>
   )
 const original = globalThis.fetch
 try {
-  let called = 0
-  const reply = { answer: 'बजट एक योजना है।', next: 'खर्च लिखें।', videoQuery: 'बजट कैसे बनाएं' }
+  let called = 0,
+    last
+  const reply = {
+    answer: 'बजट एक योजना है।',
+    next: 'खर्च लिखें।',
+    videoQuery: 'बजट कैसे बनाएं',
+    courseQuery: 'personal budgeting',
+  }
   globalThis.fetch = async (url, options) => {
     ++called
     assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions')
     assert.equal(options.headers.Authorization, 'Bearer fixture-only')
     const payload = JSON.parse(options.body)
+    last = JSON.parse(payload.messages[1].content)
     assert.equal(payload.model, 'meta/muse-spark-1.3-contributor')
     assert.match(payload.messages[0].content, /Hindi/)
-    assert.doesNotMatch(options.body, /should never|untrusted/)
+    assert.doesNotMatch(JSON.stringify(last), /should never|untrusted/)
     return Response.json({
       choices: [{ message: { content: JSON.stringify({ ...reply, extra: 'unsafe' }) } }],
     })
@@ -54,6 +63,45 @@ try {
   assert.equal(result.status, 200)
   assert.deepEqual(await result.json(), reply)
   assert.equal(called, 1)
+  const follow = {
+    ...body,
+    previous: 'Budget',
+    question: 'Is 350 correct?',
+    context: [{ question: 'Give me a task', answer: 'Add ₹150 and ₹200.', private: 'discard' }],
+  }
+  assert.equal((await ask(follow)).status, 200)
+  assert.deepEqual(last.recent, [{ question: 'Give me a task', answer: 'Add ₹150 and ₹200.' }])
+  assert.equal((await ask({ ...body, context: Array(3).fill(follow.context[0]) })).status, 400)
+  assert.equal((await ask({ ...body, question: '90000 00000 and me@example.com' })).status, 200)
+  assert.equal(last.question, '[phone] and [email]')
+  const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(readFileSync(new URL('../worker/limits.sql', import.meta.url), 'utf8'))
+  const DB = {
+    prepare: (sql) => ({
+      bind: (...args) => ({
+        first: () => sqlite.prepare(sql).get(...args),
+        run: () => sqlite.prepare(sql).run(...args),
+      }),
+    }),
+  }
+  const now = Date.now
+  try {
+    let clock = Date.UTC(2026, 0, 1)
+    Date.now = () => clock
+    const attempt = () => ask(body, {}, { DB, LIMITER: null })
+    for (let i = 0; i < 8; i++) assert.equal((await attempt()).status, 200)
+    assert.equal((await attempt()).status, 429)
+    clock += 60000
+    assert.equal((await attempt()).status, 200)
+    sqlite.exec("UPDATE limits SET hits=240 WHERE bucket LIKE 'd:%'")
+    assert.equal((await attempt()).status, 429)
+    clock += 86400000
+    assert.equal((await attempt()).status, 200)
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM limits').get().count, 2)
+  } finally {
+    Date.now = now
+    sqlite.close()
+  }
   globalThis.fetch = async () => Response.json({ choices: [] })
   assert.equal((await ask()).status, 502)
   console.log('OpenRouter proxy contract, request limits, fallback and origin checks passed')

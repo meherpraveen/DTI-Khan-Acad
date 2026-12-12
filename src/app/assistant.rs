@@ -236,6 +236,7 @@ struct Response {
     answer: String,
     next: String,
     video_query: String,
+    course_query: String,
     link: String,
     source: String,
     unavailable: bool,
@@ -265,63 +266,145 @@ pub struct AnswerProps {
     pub subject: String,
     pub follow_up: String,
     pub onask: Callback<String>,
+    pub turn: u32,
 }
 
-// Keep video results stable across follow-ups and available while a slower
-// explanation is loading. Only a new subject triggers another media lookup.
+#[derive(Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+struct Recommendations {
+    term: String,
+    videos: Vec<External>,
+    courses: Vec<External>,
+    intro: Response,
+}
+
 #[derive(Properties, PartialEq)]
 struct MediaProps {
     subject: String,
     path: Option<&'static Path>,
     step: usize,
-    terms: String,
+    picks: std::rc::Rc<Recommendations>,
+    video: String,
+    course: String,
+}
+
+fn encoded(terms: &str) -> String {
+    js_sys::encode_uri_component(terms)
+        .as_string()
+        .unwrap_or_default()
 }
 
 #[component]
 fn Media(props: &MediaProps) -> Html {
-    let videos = use_state(|| None::<Vec<External>>);
-    let request =
-        serde_json::json!({"subject":props.subject,"path":props.path.map_or("",|p|p.slug)})
-            .to_string();
+    let picks = &props.picks;
+    let extra = use_state(|| None::<Vec<External>>);
+    let needs_lookup = props.path.is_none() && picks.videos.is_empty();
     {
-        let videos = videos.clone();
-        use_effect_with(request, move |request| {
-            let request = request.clone();
-            spawn_local(async move {
-                let results = find_videos(&request)
-                    .await
-                    .ok()
-                    .and_then(|s| s.as_string())
-                    .and_then(|raw| serde_json::from_str::<Vec<External>>(&raw).ok())
-                    .unwrap_or_default();
-                videos.set(Some(results));
-            });
+        let extra = extra.clone();
+        let subject = props.subject.clone();
+        use_effect_with(needs_lookup, move |needed| {
+            if *needed {
+                spawn_local(async move {
+                    let videos = find_videos(&serde_json::json!({"subject":subject}).to_string())
+                        .await
+                        .ok()
+                        .and_then(|s| s.as_string())
+                        .and_then(|raw| serde_json::from_str(&raw).ok())
+                        .unwrap_or_default();
+                    extra.set(Some(videos));
+                });
+            }
         });
     }
-    let link = js_sys::encode_uri_component(&props.terms)
-        .as_string()
-        .unwrap_or_default();
+    let videos = if needs_lookup {
+        extra.as_deref().unwrap_or_default()
+    } else {
+        &picks.videos
+    };
+    let video = encoded(&props.video);
+    let course = encoded(&props.course);
     html! {
-        <>
-            if let Some(path)=props.path {<Videos {path} first={props.step}/>}
-            else {<h2>{t("Videos to watch")}</h2>}
-            if let Some(list)=videos.as_ref(){
-                if !list.is_empty() {
-                    <div class="external-list">
-                        {for list.iter().map(|r|html!{
-                            <a href={r.url.clone()} target="_blank" rel="noopener noreferrer">
-                            {icon("circle-play")}<span><b>{&r.name}</b><small>{&r.source}</small></span>{icon("arrow-up-right")}
-                            </a>
-                        })}
-                    </div>
-                }
-            }else if props.path.is_none() {
-                <p role="status" class="muted">{t("Loading…")}</p>
+      <>
+        if let Some(path)=props.path {<Videos {path} first={props.step}/>}
+        else {<h2>{t("Videos to watch")}</h2>}
+        if !videos.is_empty() {
+            <div class="external-list">
+                {for videos.iter().map(|r|{
+                    let youtube=r.url.starts_with("https://www.youtube.com/");
+                    html!{
+                    <a href={r.url.clone()} target="_blank" rel="noopener noreferrer">
+                    if youtube {<span class="youtube-mark">{icon("play")}</span>}else{{icon("circle-play")}}
+                    <span><b>{&r.name}</b><small>if youtube {{"YouTube · "}}{&r.source}</small></span>{icon("arrow-up-right")}
+                    </a>}
+                })}
+            </div>
+        }else if needs_lookup && extra.is_none() {
+            <p role="status" class="muted">{t("Loading…")}</p>
+        }
+        <a class="text-link more-videos" href={format!("https://www.youtube.com/results?search_query={video}")} target="_blank" rel="noopener noreferrer">
+            {t(if picks.videos.is_empty(){"Search YouTube"}else{"More videos on YouTube"})}
+            if picks.videos.is_empty(){ {" · "}{&props.video} }
+            {icon("external-link")}
+        </a>
+        <section id="course-results" aria-labelledby="courses-heading">
+            <h2 id="courses-heading">{t(if picks.courses.is_empty(){"Find courses"}else{"Recommended courses"})}</h2>
+            if !picks.courses.is_empty(){
+              <div class="course-grid">
+                {for picks.courses.iter().map(|r|html!{
+                  <a class="course-result" href={r.url.clone()} target="_blank" rel="noopener noreferrer">
+                     <span class="course-mark">{icon("book-open")}</span>
+                     <span><b>{&r.name}</b><small>{&r.source}</small></span>{icon("arrow-up-right")}
+                  </a>
+                })}
+              </div>
             }
-            <a class="text-link more-videos" href={format!("https://www.youtube.com/results?search_query={link}")} target="_blank" rel="noopener noreferrer">
-                {t("More videos on YouTube")}{icon("external-link")}
-            </a>
-        </>
+            <div class="course-finders">
+              <span>{t("Search courses")}{" · "}{&props.course}</span>
+              <a class="text-link" target="_blank" href={format!("https://www.coursera.org/search?query={course}")} rel="noopener noreferrer">{"Coursera"}{icon("external-link")}</a>
+              <a class="text-link" target="_blank" href={format!("https://www.edx.org/search?q={course}")} rel="noopener noreferrer">{"edX"}{icon("external-link")}</a>
+            </div>
+            <small class="muted">{t("Course fees and languages vary by provider.")}</small>
+        </section>
+      </>
+    }
+}
+
+#[derive(Clone)]
+struct Turn {
+    question: String,
+    answer: String,
+    next: String,
+}
+
+#[derive(Properties, PartialEq)]
+struct ReplyProps {
+    onask: Callback<String>,
+    pending: bool,
+}
+
+#[component]
+fn Reply(props: &ReplyProps) -> Html {
+    let field = use_node_ref();
+    let onsubmit = {
+        let field = field.clone();
+        let ask = props.onask.clone();
+        let pending = props.pending;
+        Callback::from(move |event: SubmitEvent| {
+            event.prevent_default();
+            if !pending && let Some(el) = field.cast::<HtmlInputElement>() {
+                let value = el.value();
+                if !value.trim().is_empty() {
+                    ask.emit(value.trim().to_string());
+                    el.set_value("");
+                }
+            }
+        })
+    };
+    html! {
+        <form class="reply-box" {onsubmit}>
+          <input type="text" ref={field} maxlength="180" autocomplete="off" aria-label={t("Ask another question")} placeholder={t("Ask or reply…")} enterkeyhint="send" required=true />
+          <button type="submit" class="primary" aria-label={t("Ask a question")} disabled={props.pending}>{icon("arrow-right")}</button>
+        </form>
     }
 }
 
@@ -353,30 +436,56 @@ pub fn Answer(props: &AnswerProps) -> Html {
         })
     };
     let remote = use_state(|| None::<Response>);
-    let request=serde_json::json!({
+    // Memory belongs to this result only. It never enters saved learner data.
+    let history = use_state(Vec::<Turn>::new);
+    let request = serde_json::json!({
         "question":query,"previous":if follow_up{subject}else{""},"subject":subject,"language":locale(),
         "level":LEVELS[state.user.prefs.level],"minutes":state.user.prefs.minutes,
         "path":path.map_or("",|p|p.slug),"lesson":path.map_or("",|p|p.lessons[step].title)
-    }).to_string();
+    });
     {
         let remote = remote.clone();
         let expanded = expanded.clone();
-        use_effect_with(request, move |request| {
-            let request = request.clone();
+        let history = history.clone();
+        use_effect_with((request, props.turn), move |(request, _)| {
+            let mut request = request.clone();
             remote.set(None);
             if follow_up {
                 expanded.set(true);
+                let context:Vec<_>=history.iter().skip(history.len().saturating_sub(2)).map(|turn| {
+                    // Include the exercise so answers such as "₹350" make sense.
+                    let answer:String=turn.answer.chars().take(135).collect();
+                    let next:String=turn.next.chars().take(135).collect();
+                    serde_json::json!({"question":turn.question,"answer":format!("{answer} {next}")})
+                }).collect();
+                request["context"] = serde_json::json!(context);
             }
             let alive = std::rc::Rc::new(std::cell::Cell::new(true));
             let ok = alive.clone();
             spawn_local(async move {
-                let reply = consult(&request)
+                let reply = consult(&request.to_string())
                     .await
                     .ok()
                     .and_then(|s| s.as_string())
                     .and_then(|s| serde_json::from_str::<Response>(&s).ok())
                     .unwrap_or_default();
                 if ok.get() {
+                    if reply.source == "Muse Spark" {
+                        let mut transcript = if follow_up {
+                            (*history).clone()
+                        } else {
+                            vec![]
+                        };
+                        if transcript.len() >= 6 {
+                            transcript.remove(0);
+                        }
+                        transcript.push(Turn {
+                            question: request["question"].as_str().unwrap_or_default().to_owned(),
+                            answer: reply.answer.clone(),
+                            next: reply.next.clone(),
+                        });
+                        history.set(transcript);
+                    }
                     remote.set(Some(reply));
                 }
             });
@@ -384,16 +493,34 @@ pub fn Answer(props: &AnswerProps) -> Html {
         });
     }
     let pending = remote.is_none();
-    let response = remote.as_ref().cloned().unwrap_or_default();
+    let mut response = remote.as_ref().cloned().unwrap_or_default();
+    let resource_query = serde_json::json!({
+        "subject":subject, "path":path.map_or("",|p|p.slug),"course":response.course_query,
+        "minutes":state.user.prefs.minutes,"level":state.user.prefs.level,"language":locale()
+    })
+    .to_string();
+    let picks = use_memo(resource_query, |raw| {
+        serde_json::from_str::<Recommendations>(&recommendations(raw)).unwrap_or_default()
+    });
+    if pending && !follow_up && !picks.intro.answer.is_empty() {
+        response = picks.intro.clone();
+    }
     let source = if response.source.is_empty() {
         t("Lesson library")
     } else {
         response.source.clone()
     };
-    let terms = if response.video_query.is_empty() {
-        format!("{} {} tutorial", subject, lang_name())
+    let answered = source == "Muse Spark";
+    let previous = &history[..history.len().saturating_sub(usize::from(answered))];
+    let video = if response.video_query.is_empty() {
+        format!("{} {} tutorial", picks.term, lang_name())
     } else {
         response.video_query
+    };
+    let course = if response.course_query.is_empty() {
+        picks.term.clone()
+    } else {
+        response.course_query
     };
     let lesson = path.map(|p| &p.lessons[step]);
     let lower = query.to_ascii_lowercase();
@@ -402,12 +529,16 @@ pub fn Answer(props: &AnswerProps) -> Html {
     let task = query == t("Give me a task")
         || lower.contains("practice")
         || lower.starts_with("give me a task");
-    let title = if !response.title.is_empty() {
+    let title = if follow_up && connected() {
+        query.to_owned()
+    } else if !response.title.is_empty() {
         response.title
     } else {
-        lesson.map_or_else(String::new, |l| t(l.title))
+        lesson.map_or_else(|| picks.intro.title.clone(), |l| t(l.title))
     };
-    let text = if !response.answer.is_empty() {
+    let text = if pending && follow_up && connected() {
+        String::new()
+    } else if !response.answer.is_empty() {
         response.answer
     } else if let Some(l) = lesson {
         if simple {
@@ -435,12 +566,14 @@ pub fn Answer(props: &AnswerProps) -> Html {
             <div class="source">{icon("sparkles")}<b>{t("Quick overview")}</b>
                 if !response.link.is_empty(){
                     <a href={response.link.clone()} target="_blank" rel="noopener noreferrer">{&source}{icon("arrow-up-right")}</a>
+                }else if pending && connected() {
+                    <small class="thinking" role="status">{"Muse Spark…"}</small>
                 }else if !text.is_empty(){<small>{&source}</small>}
             </div>
             <div aria-live="polite">
                 if response.unavailable {<small class="muted">{t("AI is unavailable. Showing other learning resources.")}</small>}
+                if !title.is_empty() {<h2>{title}</h2>}
                 if !text.is_empty() {
-                    if !title.is_empty() {<h2>{title}</h2>}
                     <p class="answer-text">{if *expanded{text}else{preview}}</p>
                 }else if pending {
                     <p class="muted">{t("Looking for a helpful explanation…")}</p>
@@ -449,7 +582,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
                 }
             </div>
             <div class="actions overview-actions">
-                if can_expand && (!pending || path.is_some()) && (!response.source.is_empty() || path.is_some()){
+                if can_expand && (!response.source.is_empty() || path.is_some() || follow_up){
                     <button type="button" class="primary" aria-expanded={expanded.to_string()} aria-controls="more-learning" onclick={toggle}>
                         {t(if *expanded{"Show less"}else{"Continue learning"})}{icon("chevron-down")}
                     </button>
@@ -474,19 +607,29 @@ pub fn Answer(props: &AnswerProps) -> Html {
                     if !response.link.is_empty(){
                         <a class="text-link" href={response.link} target="_blank" rel="noopener noreferrer">{t("Continue learning")}{" · Wikipedia"}{icon("external-link")}</a>
                     }
+                    if !previous.is_empty(){
+                        <details class="history">
+                            <summary>{t("Earlier answers")}{" ("}{previous.len()}{")"}</summary>
+                            {for previous.iter().map(|msg|html!{
+                                <div><b>{&msg.question}</b><p>{&msg.answer}</p><p class="muted">{&msg.next}</p></div>
+                            })}
+                        </details>
+                    }
+                    if connected() { <Reply onask={props.onask.clone()} {pending}/> }
                     if path.is_some() || connected(){
                         <div class="choices follow-ups" role="group" aria-label={t("Ask another question")}>
                         {for ["Show an example","Give me a task","Explain it simply"].into_iter().map(|label|{
                             let onclick=props.onask.reform(move |_|t(label));
-                            html!{<button {onclick} aria-pressed={(props.follow_up==t(label)).to_string()}>{t(label)}</button>}
+                            html!{<button {onclick} disabled={pending && connected()} aria-pressed={(props.follow_up==t(label)).to_string()}>{t(label)}</button>}
                         })}
                         </div>
                     }
+                    if connected() {<small class="reply-note muted">{t("OpenRouter and Meta receive your questions. Leave out personal details.")}</small>}
                 }
             </div>
         </section>
         <section id="video-results" tabindex="-1" ref={video_section} aria-label={t("Videos to watch")}>
-            <Media subject={props.subject.clone()} {path} {step} {terms}/>
+            <Media subject={props.subject.clone()} {path} {step} {picks} {video} {course}/>
         </section>
     </div>}
 }

@@ -35,11 +35,23 @@ The default build works without credentials. It matches local lessons and author
 
 The short video lessons are silent English slides with timed text and a transcript in the chosen language. Each clip loads only when requested or when Watch is the preferred format. The reader also supports speech synthesis. The translation packs were produced with IndicTrans2 and selected wording was edited manually. They are drafts for user testing. Technical examples and some text fall back to English. Check the original in the lesson, especially for numerical and financial content.
 
-### Enable Muse Spark later
+### Live search and follow-ups
 
-The optional [Cloudflare Worker](worker/assistant.mjs) calls [OpenRouter's meta/muse-spark-1.3-contributor](https://openrouter.ai/meta/muse-spark-1.3-contributor) with a structured response. You need a Cloudflare account, Node.js 24 and an OpenRouter key with a spending limit. The public Pages build never needs that key.
+The public Pages project uses a separate search endpoint at `https://adult-learning-search-dti.rusticcake32.chatgpt.site/ask` for Muse Spark. It accepts POST requests from the Pages origin. For a demo, search for “How do I learn Python?”, open **Continue learning**, and answer the exercise using **Ask or reply**. Try a search for “Stock market” next. The Python context will be cleared. New questions are submitted explicitly. A learner can browse the catalogue without calling OpenRouter.
 
-1. In [worker/wrangler.toml](worker/wrangler.toml), check the allowed **origin**. It is the scheme and hostname of the Pages site, without the project path. The Worker uses a Cloudflare rate-limit binding for ten requests per minute per IP and location.
+The app keeps up to six exchanges in memory for the current results. A follow-up sends the original question and short excerpts of the last two exchanges, including the exercise. The model receives the language, experience level, available time and a suggested lesson. Profile names, phone fields, notes, account identifiers and progress records are excluded. Questions go to OpenRouter and Meta. Avoid including sensitive details. Third-party services have their own data policies, and AI answers can contain mistakes.
+
+[The recommendation catalogue](static/resources.js) contains 47 YouTube videos and 54 course or study links. Exact topic matches take priority, with language, experience and time used to order resources. Only fixed links and encoded searches are rendered. The model suggests search terms, never destination URLs. When there is no direct match, the learner can search YouTube, Coursera and edX for the topic. A link does not guarantee availability, local-language instruction or free enrolment.
+
+The hosted Worker stores the credential as the Sites secret `OPENROUTER_API_KEY`. To rotate it, replace the secret and redeploy the Worker. The deployed code is [worker/assistant.mjs](worker/assistant.mjs), with `ALLOWED_ORIGIN=https://meherpraveen.github.io` and a D1 binding named `DB` using [this table](worker/limits.sql). It limits valid requests to eight per minute per IP (shared when unavailable) and 240 per UTC day across the app, including provider failures. The counter table contains expiring buckets, with the client address hashed per minute. It stores no conversations. These caps reduce accidental use and do not replace a spending limit at OpenRouter.
+
+Local builds, forks, and pull request checks default to the library. The official main build uses the public endpoint in [scripts/build.sh](scripts/build.sh). Override the public URL with the Actions variable `ASSISTANT_URL`. Set it to `off` and rebuild to turn the integration off. Browser tests use intercepted responses and never spend provider credits.
+
+### Deploy your own Worker
+
+The standalone [Cloudflare Worker](worker/assistant.mjs) calls [OpenRouter's meta/muse-spark-1.3-contributor](https://openrouter.ai/meta/muse-spark-1.3-contributor) with a structured response. You need a Cloudflare account, Node.js 24 and an OpenRouter key with a spending limit. The public Pages build never needs that key.
+
+1. In [worker/wrangler.toml](worker/wrangler.toml), check the allowed **origin**. It is the scheme and hostname of the Pages site, without the project path. The standalone configuration uses a Cloudflare rate-limit binding for ten requests per minute per IP and location. Add a D1 binding named `DB` with the schema above for the shared daily cap.
 2. From the repository root run the following commands. Enter the key at the secret prompt. Before the secret exists the endpoint returns an unavailable response.
 
 ```sh
@@ -50,7 +62,7 @@ npx wrangler@4 secret put OPENROUTER_API_KEY
 ```
 
 3. Append `/ask` to the HTTPS Worker URL printed by Wrangler. Save this **public URL only** as the GitHub Actions repository variable `ASSISTANT_URL` and rerun **Test and deploy to GitHub Pages** on main. A local build can also use `ASSISTANT_URL=https://your-worker.example/ask bash scripts/build.sh` with a matching development origin.
-4. Submit a search and check for **Muse Spark** above the answer. On timeout, missing credentials, rate limits or invalid output, the app labels the fallback. To disable the integration, clear the repository variable and rebuild.
+4. Submit a search and check for **Muse Spark** above the answer. On timeout, missing credentials, rate limits or invalid output, the app labels the fallback. To disable the integration, set the variable to `off` and rebuild.
 
 Do not commit the key, put it in JavaScript, or enter it in the learning app. The proxy checks browser origin, limits input and output, fixes the model ID and returns only text. Links are assembled by the app. Origin checks and rate limits cannot prevent every form of abuse of a public endpoint. Configure provider spending limits and review data retention and the contributor model's terms before connecting real learners.
 

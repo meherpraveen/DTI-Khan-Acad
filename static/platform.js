@@ -132,7 +132,13 @@ async function logout() {
   location.reload()
 }
 
+let rank
 export async function init() {
+  try {
+    ;({ rank } = await import('./resources.js' + version))
+  } catch {
+    rank = (_, term) => ({ term, courses: [], videos: [] })
+  }
   let code
   try {
     code = localStorage.getItem(langKey)
@@ -164,66 +170,11 @@ export async function init() {
     save,
     consult,
     findVideos,
+    recommendations,
     connected: () => !!endpoint,
   }
 }
 const endpoint = document.querySelector('meta[name="assistant-url"]')?.content || ''
-
-// Locally indexed videos have fixed, checked destinations. The language model
-// never supplies a link, embed code or markup to the page.
-const curated = [
-  ['javascript', 'zOjov-2OZ0E', 'Introduction to programming and computer science', 'freeCodeCamp.org'],
-  ['mutual fund|mutual funds|compound interest|compounding', '4j2emMn7UaI', 'Financial literacy', 'izzitEDU'],
-  ['data science', 'Gv9_4yMHFhI', 'A gentle introduction to machine learning', 'StatQuest'],
-  ['python', 'kqtD5dpn9C8', 'Python for beginners in one hour', 'Programming with Mosh'],
-  ['python', 'Z1Yd7upQsXY', 'Python for beginners · Variables', 'CS Dojo'],
-  ['python', 'rfscVS0vtbw', 'Learn Python · Full course', 'freeCodeCamp.org'],
-  [
-    'artificial intelligence|ai|machine learning|neural network|deep learning|chatgpt',
-    '2ePf9rue1Ao',
-    'What is artificial intelligence?',
-    'Dr. Raj Ramesh',
-  ],
-  [
-    'artificial intelligence|ai|machine learning|neural network|deep learning',
-    'Gv9_4yMHFhI',
-    'A gentle introduction to machine learning',
-    'StatQuest',
-  ],
-  [
-    'ai|artificial intelligence|machine learning|neural network|deep learning',
-    'aircAruvnKk',
-    'What is a neural network?',
-    '3Blue1Brown',
-  ],
-  ['economics|economy|inflation', '3ez10ADR_gM', 'Intro to economics', 'CrashCourse'],
-  ['economics|economy|inflation', 'PHe0bXAIuk0', 'How the economic machine works', 'Ray Dalio'],
-  ['evolution', 'GhHOjC4oxh8', 'What is evolution?', 'Stated Clearly'],
-  ['calculus|derivative|differentiation', 'WUvTyaaNkzM', 'The essence of calculus', '3Blue1Brown'],
-  ['calculus|derivative|differentiation', 'rAof9Ld5sOg', 'Taking derivatives', 'Khan Academy'],
-  [
-    'programming|computer science|coding',
-    'zOjov-2OZ0E',
-    'Introduction to programming and computer science',
-    'freeCodeCamp.org',
-  ],
-  ['git|github', '8JJ101D3knE', 'Git tutorial for beginners', 'Programming with Mosh'],
-  ['node.js|nodejs', 'TlB_eWDSMt4', 'Node.js tutorial for beginners', 'Programming with Mosh'],
-  ['investing|stocks|stock market', 'p7HKvqRI_Bo', 'How does the stock market work?', 'TED-Ed'],
-  ['budget|investing|financial literacy', '4j2emMn7UaI', 'Financial literacy', 'izzitEDU'],
-  ['mindfulness|stress', '8jPQjjsBbIc', 'How to stay calm when you know you’ll be stressed', 'TED'],
-  ['habit|habits|journal', 'o7w5r5PfBKo', 'How to enjoy doing hard things', 'FightMediocrity'],
-  ['web|html', 'UB1O30fR-EE', 'HTML crash course for beginners', 'Traversy Media'],
-  ['web|css', 'yfoY53QXEnI', 'CSS crash course for beginners', 'Traversy Media'],
-  [
-    'excel|sheets|spreadsheets',
-    'rwbho0CgEAE',
-    'The beginner’s guide to Excel',
-    'Technology for Teachers and Students',
-  ],
-  ['happiness|wellbeing', '8KkKuTCFvzI', 'What makes a good life?', 'TED'],
-  ['study skills|learning techniques', '5MgBikgcWnY', 'The first 20 hours', 'TEDx Talks'],
-]
 
 async function json(url, ms, options = {}) {
   const controller = new AbortController()
@@ -368,16 +319,25 @@ const introductions = [
   ],
 ]
 
+// Do not turn an accidentally pasted credential or contact into a web search.
+// These checks reduce common mistakes. The form still warns against sensitive data.
+function privateText(value) {
+  return value
+    .replace(/sk-or-[a-z0-9-]+/gi, '[private]')
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+    .replace(/(?:\+?91[ -]?)?[6-9](?:[ -]?\d){9}\b/g, '[phone]')
+}
+
 function topic(request) {
   const term =
-    request.subject
+    privateText(request.subject)
       .replace(/[?!।]+$/u, '')
       .replace(
         /^(?:please |can you )?(?:how (?:can|do) I |how to |tell me (?:more )?about |teach me |what (?:are|is) |explain |understand |learn |introduce me to )(?:(?:start )?learn(?:ing)? |the basics of |an? |the )?/i,
         '',
       )
       .replace(/ (?:for beginners|in simple terms|basics|tutorial)$/i, '')
-      .trim() || request.subject
+      .trim() || privateText(request.subject)
   const t = window.academy.t
   const intro = introductions.find(([keys, title]) =>
     keys
@@ -387,38 +347,46 @@ function topic(request) {
   return { term, intro, local: !!request.path && !intro }
 }
 
-// Results should be watchable even while the optional model is responding.
-async function findVideos(raw) {
+// Produce a first set synchronously, then refine it with model search terms.
+function recommendations(raw) {
   const request = JSON.parse(raw)
-  const { term, intro, local } = topic(request)
-  const searchTerm = intro?.[1] || term
-  const needle =
-    ' ' + (term + ' ' + searchTerm + ' ' + request.path).toLowerCase().replace(/[^a-z0-9.]+/g, ' ') + ' '
-  const videos = curated
-    .filter(([keys]) => keys.split('|').some((k) => needle.includes(' ' + k + ' ')))
-    .slice(0, 3)
-    .map(([, id, name, source]) => ({ name, source, url: 'https://www.youtube.com/watch?v=' + id }))
-  if (local || videos.length) return JSON.stringify(videos)
-  return JSON.stringify(await commons(searchTerm).catch(() => []))
+  const { term, intro } = topic(request)
+  const t = window.academy.t
+  const ranked = rank(request, term, intro?.[1], lang)
+  if (intro) {
+    const [, title, answer, next] = intro
+    ranked.intro = { title: t(title), answer: t(answer), next: t(next), source: t('Lesson library') }
+  }
+  return JSON.stringify(ranked)
+}
+
+async function findVideos(raw) {
+  const { term, intro } = topic(JSON.parse(raw))
+  return JSON.stringify(await commons(intro?.[1] || term).catch(() => []))
 }
 
 async function consult(raw) {
   const request = JSON.parse(raw)
   const { term, intro, local } = topic(request)
   const t = window.academy.t
+  const searchTerms = (s) =>
+    typeof s === 'string' && !/https?:|www\.|@|[<>]/i.test(s) ? s.trim().slice(0, 140) : ''
   const answer = async () => {
     if (endpoint) {
       try {
         const result = await json(endpoint, 20000, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: raw,
+          body: JSON.stringify(request, (_, value) =>
+            typeof value === 'string' ? privateText(value) : value,
+          ),
         })
         if (typeof result.answer === 'string' && result.answer.trim())
           return {
             answer: result.answer.trim().slice(0, 3500),
             source: 'Muse Spark',
-            video_query: typeof result.videoQuery === 'string' ? result.videoQuery.slice(0, 140) : '',
+            video_query: searchTerms(result.videoQuery),
+            course_query: searchTerms(result.courseQuery),
             next: typeof result.next === 'string' ? result.next.slice(0, 400) : '',
           }
       } catch {
@@ -429,7 +397,7 @@ async function consult(raw) {
       const [, title, answer, next] = intro
       return { title: t(title), answer: t(answer), next: t(next), source: t('Lesson library') }
     }
-    if (!local) {
+    if (!local && !request.previous) {
       const code = /[^\x00-\x7F]/.test(term) ? lang : 'en'
       return wiki(term, code).catch(() => ({}))
     }

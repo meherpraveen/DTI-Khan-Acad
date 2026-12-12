@@ -20,6 +20,8 @@ extern "C" {
     pub fn logout();
     #[wasm_bindgen(js_namespace=academy,catch)]
     pub async fn consult(raw: &str) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(js_namespace=academy)]
+    pub fn recommendations(raw: &str) -> String;
     #[wasm_bindgen(js_namespace=academy,catch,js_name=findVideos)]
     pub async fn find_videos(raw: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_namespace=academy)]

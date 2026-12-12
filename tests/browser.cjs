@@ -13,7 +13,17 @@ async function run() {
   const auditFailures = []
   async function newPage() {
     const page = await browser.newPage({ reducedMotion: 'reduce' })
-    page.setDefaultTimeout(6500)
+    page.setDefaultTimeout(8500)
+    // Never spend live API credits in CI. The connected test installs its own
+    // endpoint below, while all other tests verify the no-service behaviour.
+    await page.route(base, async (route) => {
+      const response = await route.fetch()
+      const body = (await response.text()).replace(
+        /name="assistant-url" content="[^"]*"/,
+        'name="assistant-url" content=""',
+      )
+      await route.fulfill({ response, body })
+    })
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('response', (res) => {
       if (!res.ok()) errors.push(res.status() + ' at ' + res.url())
@@ -309,10 +319,26 @@ async function run() {
     assert.equal(await page.locator('.answer script').count(), 0)
     await page.locator('.external-list a').nth(2).waitFor()
     assert.equal(await page.locator('.external-list a').count(), 3)
+    for (const href of await page
+      .locator('.external-list a')
+      .evaluateAll((links) => links.map((a) => a.href)))
+      assert.match(href, /^https:\/\/www\.youtube\.com\/watch\?v=[a-z0-9_-]{11}$/i)
+    assert.equal(await page.locator('.course-result').count(), 2)
+    assert.equal(
+      await page.locator('.course-result').first().getAttribute('href'),
+      'https://cs50.harvard.edu/python/',
+    )
+    assert.equal(await page.locator('.course-finders a').count(), 2)
+    await audit('Recommended videos and courses')
     assert.equal(await page.locator('video').count(), 0)
     await button('Clear search').click()
     await page.locator('.summary').waitFor({ state: 'detached' })
     assert.ok(await input.evaluate((field) => document.activeElement === field))
+    await input.fill('JavaScript')
+    await input.press('Enter')
+    await page.locator('.course-result').getByText('Dynamic scripting with JavaScript').waitFor()
+    assert.ok((await page.locator('.external-list').innerText()).includes('JavaScript'))
+    assert.ok(!(await page.locator('.course-grid').innerText()).includes('Python'))
     await link('Explore').click()
     await page.locator('.language-button').click()
     await wait('.languages')
@@ -338,6 +364,11 @@ async function run() {
         await page.setViewportSize({ width, height: 815 })
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
         assert.ok(overflow <= 1, lang + ' search overflows by ' + overflow + ' at ' + width)
+      }
+      if (lang === 'hi') {
+        await input.fill('Python')
+        await input.press('Enter')
+        await page.locator('.external-list a').first().getByText('Python for beginners in Hindi').waitFor()
       }
       await page.locator('.brand').click()
       await page.locator('.summary').waitFor({ state: 'detached' })
@@ -371,9 +402,13 @@ async function run() {
       payload = route.request().postDataJSON()
       return route.fulfill({
         json: {
-          answer: 'A simulated model explanation',
+          answer:
+            payload.question === 'My answer is 350'
+              ? 'Correct, the sum is 350.'
+              : 'A simulated model explanation',
           next: payload.previous ? 'Follow-up exercise' : 'An example exercise',
           videoQuery: 'budget lessons',
+          courseQuery: 'budget planning basics',
         },
       })
     })
@@ -401,6 +436,32 @@ async function run() {
     await connected.getByText('Follow-up exercise').waitFor()
     assert.equal(payload.previous, 'Budget')
     assert.equal(payload.question, 'Give me a task')
+    assert.equal(payload.context.length, 1)
+    assert.ok(payload.context[0].answer.includes('An example exercise'))
+    assert.equal(
+      new URL(await connected.locator('.course-finders a').first().getAttribute('href')).searchParams.get(
+        'query',
+      ),
+      'budget planning basics',
+    )
+    assert.equal(
+      new URL(await connected.locator('.more-videos').getAttribute('href')).searchParams.get('search_query'),
+      'budget lessons',
+    )
+    const follow = connected.getByRole('textbox', { name: 'Ask another question' })
+    await follow.fill('My answer is 350')
+    await follow.press('Enter')
+    await connected.getByText('Correct, the sum is 350.').waitFor()
+    assert.equal(payload.previous, 'Budget')
+    assert.equal(payload.context.length, 2)
+    assert.ok(payload.context[1].answer.includes('Follow-up exercise'))
+    await connected.locator('details.history summary').click()
+    assert.equal(await connected.locator('details.history > div').count(), 2)
+    assert.ok(
+      await connected.evaluate(
+        () => !JSON.stringify([localStorage, sessionStorage]).includes('My answer is 350'),
+      ),
+    )
     let pending
     const received = new Promise((resolve) => {
       pending = resolve
@@ -410,13 +471,17 @@ async function run() {
       release = resolve
     })
     await connected.route(mock, async (route) => {
-      pending()
+      if (route.request().method() === 'OPTIONS') return route.fallback()
+      pending(route.request().postDataJSON())
       await barrier
       await route.abort()
     })
     await connected.getByRole('searchbox').fill('Stock market')
     await connected.getByRole('searchbox').press('Enter')
-    await received
+    const fresh = await received
+    assert.equal(fresh.previous, '')
+    assert.ok(!fresh.context)
+    assert.equal(await connected.locator('details.history').count(), 0)
     await connected.getByRole('button', { name: 'Watch videos' }).click()
     await connected.locator('.clips button').first().click()
     await connected.locator('video').waitFor()

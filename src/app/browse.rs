@@ -7,6 +7,7 @@ pub struct Filters {
     // While the learner edits the input, keep the last submitted results in place.
     submitted: String,
     follow_up: String,
+    turn: u32,
     minutes: u8,
 }
 
@@ -23,6 +24,7 @@ impl Filters {
                 query: self.submitted.clone(),
                 submitted: self.submitted.clone(),
                 follow_up: question.into(),
+                turn: self.turn.wrapping_add(1),
                 ..Self::default()
             };
         }
@@ -43,17 +45,14 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let heading = use_node_ref();
     {
         let heading = heading.clone();
-        use_effect_with(
-            (f.submitted.clone(), f.follow_up.clone()),
-            move |(subject, _)| {
-                if !subject.is_empty() {
-                    if let Some(node) = heading.cast::<HtmlElement>() {
-                        let _ = node.focus();
-                    }
-                    window().scroll_to_with_x_and_y(0., 0.);
+        use_effect_with((f.submitted.clone(), f.turn), move |(subject, _)| {
+            if !subject.is_empty() {
+                if let Some(node) = heading.cast::<HtmlElement>() {
+                    let _ = node.focus();
                 }
-            },
-        );
+                window().scroll_to_with_x_and_y(0., 0.);
+            }
+        });
     }
     let change = {
         let f = f.clone();
@@ -86,6 +85,17 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let ask = {
         let f = f.clone();
         Callback::from(move |question: String| f.set(f.submit(&question)))
+    };
+    let reply = {
+        let f = f.clone();
+        Callback::from(move |question: String| {
+            f.set(Filters {
+                query: f.submitted.clone(),
+                follow_up: question,
+                turn: f.turn.wrapping_add(1),
+                ..(*f).clone()
+            });
+        })
     };
     let onsubmit = {
         let ask = ask.clone();
@@ -154,8 +164,8 @@ pub fn Explore(props: &ExploreProps) -> Html {
                 }
                 <button type="submit" class="submit" aria-label={t("Search")}>{icon("arrow-right")}</button>
               </form>
-              if !submitted && !exploring {
-                <small class="search-privacy">{t(if connected(){"Questions go to the AI service. Check important facts and leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
+              if (!submitted && !exploring) || (submitted && f.query != f.submitted) {
+                <small class="search-privacy">{t(if connected(){"OpenRouter and Meta receive your questions. Leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
               }else if !submitted {
               <div class="popular"><span>{t("Popular")}</span>
                 {for ["Journaling","Excel","Sewing","Stock market"].into_iter().map(|tag|{
@@ -167,7 +177,7 @@ pub fn Explore(props: &ExploreProps) -> Html {
           </section>
           <section class={classes!("wrap","browse",submitted.then_some("search-results"))} aria-label={t(if submitted{"Search results"}else{"Explore lessons"})}>
             if submitted {
-                <assistant::Answer key={f.submitted.clone()} subject={f.submitted.clone()} follow_up={f.follow_up.clone()} onask={ask.clone()}/>
+                <assistant::Answer key={format!("{}:{}",locale(),f.submitted)} subject={f.submitted.clone()} follow_up={f.follow_up.clone()} turn={f.turn} onask={reply}/>
                 if total>0 {<h2 class="related">{t("Related lessons")}</h2>}
             }else{
             if unfiltered { <experience::Today/> }
