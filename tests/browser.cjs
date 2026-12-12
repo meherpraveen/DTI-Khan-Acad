@@ -407,6 +407,7 @@ async function run() {
               ? 'Correct, the sum is 350.'
               : 'A simulated model explanation',
           next: payload.previous ? 'Follow-up exercise' : 'An example exercise',
+          code: payload.question === 'My answer is 350' ? 'amounts = [150, 200]\nprint(sum(amounts))' : '',
           videoQuery: 'budget lessons',
           courseQuery: 'budget planning basics',
         },
@@ -454,6 +455,10 @@ async function run() {
     await connected.getByText('Correct, the sum is 350.').waitFor()
     assert.equal(payload.previous, 'Budget')
     assert.equal(payload.context.length, 2)
+    assert.equal(
+      await connected.locator('.sample code').textContent(),
+      'amounts = [150, 200]\nprint(sum(amounts))',
+    )
     assert.ok(payload.context[1].answer.includes('Follow-up exercise'))
     await connected.locator('details.history summary').click()
     assert.equal(await connected.locator('details.history > div').count(), 2)

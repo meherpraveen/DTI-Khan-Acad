@@ -385,6 +385,7 @@ async function consult(raw) {
           return {
             answer: result.answer.trim().slice(0, 3500),
             source: 'Muse Spark',
+            code: typeof result.code === 'string' ? result.code.slice(0, 1600) : '',
             video_query: searchTerms(result.videoQuery),
             course_query: searchTerms(result.courseQuery),
             next: typeof result.next === 'string' ? result.next.slice(0, 400) : '',

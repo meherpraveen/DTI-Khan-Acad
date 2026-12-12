@@ -3784,3 +3784,16 @@ html:not(:lang(en)) .meta {
     font-size: 0.88rem;
   }
 }
+.summary .sample {
+  border: 1px solid var(--line);
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font: 0.92rem/1.68 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  tab-size: 4;
+}

@@ -35,6 +35,7 @@ try {
     last
   const reply = {
     answer: 'बजट एक योजना है।',
+    code: '',
     next: 'खर्च लिखें।',
     videoQuery: 'बजट कैसे बनाएं',
     courseQuery: 'personal budgeting',
@@ -102,6 +103,20 @@ try {
     Date.now = now
     sqlite.close()
   }
+  globalThis.fetch = async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              ...reply,
+              codeLines: ['for amount in [50, 20]:', '    print(amount)'],
+            }),
+          },
+        },
+      ],
+    })
+  assert.equal((await (await ask()).json()).code, 'for amount in [50, 20]:\n    print(amount)')
   globalThis.fetch = async () => Response.json({ choices: [] })
   assert.equal((await ask()).status, 502)
   console.log('OpenRouter proxy contract, request limits, fallback and origin checks passed')

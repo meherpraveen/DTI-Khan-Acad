@@ -234,6 +234,7 @@ pub fn Videos(props: &VideosProps) -> Html {
 struct Response {
     title: String,
     answer: String,
+    code: String,
     next: String,
     video_query: String,
     course_query: String,
@@ -373,6 +374,7 @@ fn Media(props: &MediaProps) -> Html {
 struct Turn {
     question: String,
     answer: String,
+    code: String,
     next: String,
 }
 
@@ -454,7 +456,8 @@ pub fn Answer(props: &AnswerProps) -> Html {
                 expanded.set(true);
                 let context:Vec<_>=history.iter().skip(history.len().saturating_sub(2)).map(|turn| {
                     // Include the exercise so answers such as "₹350" make sense.
-                    let answer:String=turn.answer.chars().take(135).collect();
+                    let answer:String=if turn.code.is_empty(){turn.answer.chars().take(135).collect()}
+                        else { turn.code.chars().take(135).collect() };
                     let next:String=turn.next.chars().take(135).collect();
                     serde_json::json!({"question":turn.question,"answer":format!("{answer} {next}")})
                 }).collect();
@@ -482,6 +485,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
                         transcript.push(Turn {
                             question: request["question"].as_str().unwrap_or_default().to_owned(),
                             answer: reply.answer.clone(),
+                            code: reply.code.clone(),
                             next: reply.next.clone(),
                         });
                         history.set(transcript);
@@ -575,6 +579,9 @@ pub fn Answer(props: &AnswerProps) -> Html {
                 if !title.is_empty() {<h2>{title}</h2>}
                 if !text.is_empty() {
                     <p class="answer-text">{if *expanded{text}else{preview}}</p>
+                    if *expanded && !response.code.is_empty() {
+                        <pre class="sample"><code>{&response.code}</code></pre>
+                    }
                 }else if pending {
                     <p class="muted">{t("Looking for a helpful explanation…")}</p>
                 }else{
@@ -611,7 +618,9 @@ pub fn Answer(props: &AnswerProps) -> Html {
                         <details class="history">
                             <summary>{t("Earlier answers")}{" ("}{previous.len()}{")"}</summary>
                             {for previous.iter().map(|msg|html!{
-                                <div><b>{&msg.question}</b><p>{&msg.answer}</p><p class="muted">{&msg.next}</p></div>
+                                <div><b>{&msg.question}</b><p>{&msg.answer}</p>
+                                    if !msg.code.is_empty(){<pre class="sample"><code>{&msg.code}</code></pre>}
+                                    <p class="muted">{&msg.next}</p></div>
                             })}
                         </details>
                     }
