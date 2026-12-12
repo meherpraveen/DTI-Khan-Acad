@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e0f6ed">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101b1b">
+  <meta name="description" content="Explore practical skills in short, free lessons. Try an example, practice and build mastery at your own pace.">
+  <title>Khan Academy for Adults</title>
+  <link rel="icon" href="./images/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="./fonts/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css?v=BUILD_ID">
+  <link rel="modulepreload" href="./app.js?v=BUILD_ID">
+  <link rel="preload" href="./app_bg.wasm?v=BUILD_ID" as="fetch" type="application/wasm" crossorigin>
+</head>
+<body>
+  <div id="loading" role="status" class="empty">
+    <img src="./images/mark.svg" width="44" height="48" alt="">
+    <p>Opening your lessons…</p>
+    <noscript>Enable JavaScript and WebAssembly to open this app.</noscript>
+  </div>
+  <script type="module">
+    try {
+      const {default: start} = await import('./app.js?v=BUILD_ID')
+      await start({module_or_path: './app_bg.wasm?v=BUILD_ID'})
+    } catch (error) {
+      console.error("Unable to start the lesson library", error)
+      const message = document.createElement('p')
+      message.textContent = "Lessons couldn’t load. Check your connection and use a browser with WebAssembly."
+      const retry = document.createElement('button')
+      retry.className = 'primary'
+      retry.textContent = 'Try again'
+      retry.onclick = () => location.reload()
+      document.body.className = "empty"
+      document.body.replaceChildren(message, retry)
+    }
+  </script>
+</body>
+</html>
