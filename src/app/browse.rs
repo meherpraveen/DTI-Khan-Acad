@@ -14,9 +14,18 @@ pub struct Filters {
 #[derive(Properties, PartialEq)]
 pub struct ExploreProps {
     pub filters: UseStateHandle<Filters>,
+    pub library: bool,
 }
 
 impl Filters {
+    pub fn back_label(&self) -> String {
+        t(if self.query.trim().is_empty() {
+            "Money essentials"
+        } else {
+            "Search results"
+        })
+    }
+
     fn submit(&self, text: &str) -> Self {
         let question = text.trim();
         if !self.submitted.is_empty() && assistant::is_followup(question) {
@@ -127,7 +136,15 @@ pub fn Explore(props: &ExploreProps) -> Html {
         f.query.trim()
     };
     let exploring = query.is_empty();
-    let paths = if exploring && state.user.prefs.configured {
+    // Keep the search box still while typing, even when there are no matches.
+    let landing = !submitted && !props.library;
+    let home = exploring && landing;
+    let paths = if home {
+        ["budget", "payments", "investing", "discount"]
+            .into_iter()
+            .filter_map(find)
+            .collect()
+    } else if exploring && state.user.prefs.configured {
         state.user.ranked(PATHS.iter().collect())
     } else {
         assistant::matches(query)
@@ -135,6 +152,9 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let results: Vec<_> = paths
         .into_iter()
         .filter(|p| {
+            if home {
+                return true;
+            }
             let time = p.lessons[state.user.count(p) % STEPS].minutes;
             (f.topic == 0 || f.topic == p.topic)
                 && match f.minutes {
@@ -149,13 +169,29 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let unfiltered = exploring && f.topic == 0 && f.minutes == 0;
     html! {
         <>
-          <section class={classes!("hero",submitted.then_some("search-strip"))} aria-label={t("Find a lesson")}>
+          if landing {
+            <section class="hero payday-hero">
+              <div class="wrap payday-intro">
+                <div class="payday-copy">
+                  <div class="payday-kicker">{icon("wallet")}{t("First salary")}<i/>{minutes(2)}</div>
+                  <h1>if locale()=="en" {{"Make your salary "}<span>{"last."}
+                    <svg viewBox="0 0 164 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 Q66 -3 157 6 Q165 8 157 9 Q79 5 6 14 Q-1 14 3 10" fill="currentColor"/></svg>
+                  </span>} else {{t("Make your salary last.")}}</h1>
+                  <p>{t("Find your daily spending limit and see how a surprise bill changes it.")}</p>
+                  <div class="payday-start">
+                    <a class="primary" href="#/payday">{t("Plan my month")}{icon("arrow-right")}</a>
+                    <small>{icon("lock")}{t("No bank details needed")}</small>
+                  </div>
+                </div>
+                <img class="wallet-art" src="images/payday.webp" width="864" height="576" alt="" fetchpriority="high"/>
+              </div>
+            </section>
+          }
+          <section class={classes!(if landing {"home-tools wrap"} else {"hero search-strip"})} aria-label={t("Find a lesson")}>
+            if landing {<h2>{t(if home{"Money essentials"}else{"Search results"})}</h2>}
             <div class="hero-body">
-              if submitted { <h1 class="sr" tabindex="-1" ref={heading}>{t("Search results")}{" · "}{query}</h1> }else{
-              <h1>if locale()=="en" {{"What do you want to "}<span>{"learn?"}
-                <svg viewBox="0 0 164 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 Q66 -3 157 6 Q165 8 157 9 Q79 5 6 14 Q-1 14 3 10" fill="currentColor"/></svg>
-              </span>}else{{t("What do you want to learn?")}}</h1>
-              <p>{t("Free, bite-sized lessons for everyday life.")}</p>}
+              if submitted { <h1 class="sr" tabindex="-1" ref={heading}>{t("Search results")}{" · "}{query}</h1> }
+              else if !landing {<h1 class="sr">{t("Explore lessons")}</h1>}
               <form role="search" class="searchbox" {onsubmit}>
                 {icon("search")}
                 <input aria-label={t("Search lessons")} ref={input} type="search" maxlength="180" enterkeyhint="search" placeholder={t("Ask a question or find a lesson…")} autocomplete="off" value={f.query.clone()} oninput={change}/>
@@ -166,21 +202,24 @@ pub fn Explore(props: &ExploreProps) -> Html {
               </form>
               if (!submitted && !exploring) || (submitted && f.query != f.submitted) {
                 <small class="search-privacy">{t(if connected(){"OpenRouter and Meta receive your questions. Leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
-              }else if !submitted {
-              <div class="popular"><span>{t("Popular")}</span>
-                {for ["Journaling","Excel","Sewing","Stock market"].into_iter().map(|tag|{
-                    let click=ask.reform(move |_|t(tag));
-                    html!{<button onclick={click}>{t(tag)}</button>}
-                })}
-              </div>}
+              }
             </div>
+            if landing {<a class="text-link all-lessons" href="#/explore" onclick={let f=f.clone();Callback::from(move |_|f.set(Filters::default()))}>{t("All lessons")}{icon("arrow-right")}</a>}
           </section>
-          <section class={classes!("wrap","browse",submitted.then_some("search-results"))} aria-label={t(if submitted{"Search results"}else{"Explore lessons"})}>
+          <section class={classes!("wrap","browse",landing.then_some("essentials"),submitted.then_some("search-results"))} aria-label={t(if submitted{"Search results"}else{"Explore lessons"})}>
             if submitted {
                 <assistant::Answer key={format!("{}:{}",locale(),f.submitted)} subject={f.submitted.clone()} follow_up={f.follow_up.clone()} turn={f.turn} onask={reply}/>
                 if total>0 {<h2 class="related">{t("Related lessons")}</h2>}
+            }else if home {
+                if state.user.next().is_some() {<Continue/>}
+                else if state.user.prefs.configured {<experience::Today compact={true}/>}
+            }else if landing {
+                <div role="status" class="sr">{plural(total,"path")}</div>
             }else{
-            if unfiltered { <experience::Today/> }
+            if unfiltered {
+              <a class="back" href="#/">{icon("arrow-left")}{t("Money essentials")}</a>
+              <experience::Today/>
+            }
             <div class="row results-head">
               <h2 id="results">{if exploring {t("Explore lessons")} else {t("Search results")}}</h2>
               <label class="duration">
@@ -214,7 +253,7 @@ pub fn Explore(props: &ExploreProps) -> Html {
                  }else{
                     <button class="primary" onclick={let query=f.query.clone();ask.reform(move |_|query.clone())}>{icon("search")}{t("Search")}{" “"}{query}{"”"}</button>
                  }
-                 <button class={if exploring{"primary"}else{"text-link wide"}} onclick={clear}>{t("Show all lessons")}</button>
+                 <button class={if exploring{"primary"}else{"text-link wide"}} onclick={Callback::from(move |event|{clear.emit(event);link_to("#/explore")})}>{t("Show all lessons")}</button>
                 </div>
             } else if total>0 {
               <div class="cards">

@@ -1,7 +1,12 @@
 use super::*;
 
+#[derive(PartialEq, Properties)]
+pub struct TodayProps {
+    #[prop_or_default]
+    pub compact: bool,
+}
 #[component]
-pub fn Today() -> Html {
+pub fn Today(props: &TodayProps) -> Html {
     let state = use_store();
     let panels = use_panels();
     let user = &state.user;
@@ -29,10 +34,10 @@ pub fn Today() -> Html {
         _ => MODES[user.prefs.mode],
     };
     html! {<>
-        <div class="time-picker">
+        if !props.compact {<div class="time-picker">
             <div><b>{icon("clock")}{t("I have")}</b>{account::time_choices(minutes_now,update)}</div>
             <button class="text-link" onclick={Callback::from(move |_|panels.set(Panel::Preferences))}>{icon("sliders-horizontal")}{t(if user.prefs.configured{"Learning preferences"}else{"Personalise"})}</button>
-        </div>
+        </div>}
         if user.prefs.configured {
             <section class="recommend panel">
                 <img src={pick.image()} alt=""/>
@@ -43,7 +48,7 @@ pub fn Today() -> Html {
                 <a class="primary" href={user.suggested_link(pick,state.day)}>{t(label)}{icon("arrow-right")}</a>
             </section>
         }
-        <Continue/>
+        if !props.compact {<Continue/>}
     </>}
 }
 
@@ -151,18 +156,7 @@ pub fn LabLink() -> Html {
     </a>}
 }
 
-fn rupees(value: i64) -> String {
-    let raw = value.abs().to_string();
-    let mut output = String::from("₹");
-    for (i, c) in raw.chars().enumerate() {
-        let left = raw.len() - i;
-        if i > 0 && left >= 3 && left % 2 == 1 {
-            output.push(',')
-        }
-        output.push(c);
-    }
-    output
-}
+use crate::payday::rupees;
 
 #[component]
 pub fn Lab() -> Html {

@@ -15,7 +15,7 @@ macro_rules! lesson {
 pub static PATHS: &[Path] = &[
     Path {
         slug: "budget", name: "Everyday money management", topic: 1,
-        tags: "budgeting spending spend spent savings saving save personal finance financial finances income household expenses expense log cost track tracking plan cash bills",
+        tags: "paycheck payday salary salaries wages budgeting spending spend spent savings saving save personal finance financial finances income household expenses expense log cost track tracking plan cash bills",
         lessons: [
             lesson!("Build a simple budget", 5, "Log three expenses and find out how much you have left.",
                 "A budget is a plan for your income. Set aside money for essentials such as rent and food. Discretionary spending is money for things you can choose to delay. Start with what remains after regular bills. Write down each purchase as it happens, even the small ones. Add the purchases together and subtract that total from your starting amount.",

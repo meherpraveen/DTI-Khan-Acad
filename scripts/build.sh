@@ -18,9 +18,10 @@ fi
 cargo build --locked --target "$target" "${args[@]}"
 mkdir -p dist
 cp -R static/. dist/
+cat static/style.css static/payday.css >dist/style.css
 cp LICENSE dist/LICENSE.txt
 wasm-bindgen "${CARGO_TARGET_DIR:-target}/$target/$mode/adult_learning.wasm" \
-  --target web --no-typescript --out-dir dist --out-name app
+  --target web --no-typescript --remove-name-section --remove-producers-section --out-dir dist --out-name app
 touch dist/.nojekyll
 
 # Change the asset URLs together so cached glue and WASM stay in sync.

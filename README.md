@@ -2,12 +2,22 @@
 
 [Open the learning app](https://meherpraveen.github.io/DTI-Khan-Acad/) · [Deployment status](https://github.com/meherpraveen/DTI-Khan-Acad/actions/workflows/pages.yml)
 
-A free, independent learning app built with Rust, Yew and WebAssembly. Search for a task, open a short lesson and try a practice question without creating an account. The 16 paths contain 48 short lessons and 48 original video explainers. The interface and lessons are available in English, Hindi, Bengali, Telugu, Tamil, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese.
+A free, independent learning app built with Rust, Yew and WebAssembly. Start with a practical question for new earners in India. How much can I spend today and still cover my bills until payday? The 16 paths contain 48 short lessons and 48 original video explainers. The interface and lessons are available in English, Hindi, Bengali, Telugu, Tamil, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese.
 
-## Try a complete journey
+[Try the payday planner](https://meherpraveen.github.io/DTI-Khan-Acad/#/payday) · [See all lessons](https://meherpraveen.github.io/DTI-Khan-Acad/#/explore) · [Read the target audience, Maslow journey, market analysis and pilot proposal](PRODUCT.md)
+
+## Try the two-minute salary exercise
+
+1. Choose **Plan my month**. Use the sample or change the money available now, unpaid essentials, planned savings and number of days. Count a paid bill only once by leaving it out of the amount still due.
+2. With ₹30,000 in hand, ₹18,000 still due and ₹6,000 set aside, the daily limit for 30 days is ₹200. Switch on **Try a surprise bill**. The phone repair leaves ₹100 a day. Decide whether you can still spend ₹150 a day. Change any amount to try the question again.
+3. Download the scenario as a plain-text file if useful. The next lesson depends on the result. A gap leads to budgeting, a balanced repair scenario or zero savings leads to emergency funds, and a balanced plan with savings and no repair leads to UPI safety.
+
+The exercise works after the page has loaded even if the connection drops. It accepts whole rupees up to eight digits, optional Indian separators, local digits and 1–31 days. It rounds a positive daily limit down, shows a shortfall separately and never awards course credit for setting numbers.
+
+## Explore the rest of the library
 
 1. Browse as a guest or open **Sign in → New here? Create a profile**. Use a test username and a fictional Indian-format mobile number. You can switch the language in the header.
-2. Select **Personalise**. Choose interests, a goal, familiarity, preferred format and the time you have. You can change them later. Picking two minutes brings up flashcards or a due review. Five minutes starts a short lesson, ten takes you into a lesson with practice, and twenty or more opens the connected path.
+2. Select **All lessons → Personalise**. Choose interests, a goal, familiarity, preferred format and the time you have. You can change them later. Picking two minutes brings up flashcards or a due review. Five minutes starts a short lesson, ten takes you into a lesson with practice, and twenty or more opens the connected path.
 3. Search for “How do I start budgeting?” and choose **Continue learning**. Try the [budget path](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget), then open the [Practice Lab](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab). The starting ₹46,000 allocation leaves ₹4,000. Set personal expenses to ₹15,000 to see a ₹5,000 shortfall. All figures are examples.
 4. Answer a practice question, leave the lesson and open **My learning**. Correct answers unlock further practice. Quick previews can explain later concepts without granting mastery. The next finance path covers emergency savings, interest and shares.
 5. Search for “How does the stock market work?” on [Explore](https://meherpraveen.github.io/DTI-Khan-Acad/). **Continue learning** expands the short overview with examples, follow-up prompts and lesson links. **Watch videos** jumps directly to the clips, which load independently of the explanation. For topics outside the catalogue, try “What is photosynthesis?” or “Astronomy”.
@@ -23,7 +33,7 @@ The design thinking guide describes 17 learner stories. People balanced work and
 | I know the task but don’t know the course name | Search accepts phrases such as “write down what I spend” and “sew a button back on.” More general searches such as “budget” can lead to household or shop lessons. |
 | I have a few minutes and want to know the commitment | The library shows time and cost. Results include the outcome. Learners can filter by topic and time, read or listen, and start without signing in. |
 | I want a useful result today | A worked example leads into a practical task. The first budget lesson includes a live three-entry spending log. Other lessons include an optional notebook. |
-| I might have to stop in the middle | Notes, amounts and the current step save as the learner works. Continue learning opens the most recent unfinished path, including an interrupted practice question. |
+| I might have to stop in the middle | Lesson notes, practice log entries and the current step save as the learner works. The new payday exercise stays temporary. Continue learning opens the most recent unfinished path, including an interrupted practice question. |
 | I want to know whether I understood | A correct answer to a new scenario unlocks the next step. A missed answer gives a hint and allows another attempt. The three checks together establish path mastery. |
 | I want a habit I can sustain | Set a daily goal of one to three distinct skills. Review up to five previously mastered questions, starting with those least recently practiced. A review can count again on a new day. |
 
@@ -112,9 +122,11 @@ npm test
 
 On a minimal Linux runner, use `npx playwright install --with-deps chromium --only-shell` to include system dependencies. To use an installed Chromium, skip the browser download and run `CHROMIUM_PATH=/usr/bin/chromium npm test`.
 
-The suite exercises search, filters, bookmarks, drafts, retries, the full journaling path, recall, keyboard focus, profile changes, the spending log, routing, storage failures and bootstrap recovery. It also checks encrypted profile isolation, language changes, time and format settings, the budget simulator, video resume, model integration and service failure. Model and web requests are stubbed during CI. It checks for horizontal page overflow at 320–1440 pixels with 100% and 200% text, and runs automated axe WCAG 2.1 A and AA checks on key screens. These checks complement manual keyboard, screen-reader and device testing.
+The release test keeps initial page resources below 2 MB on the uncompressed local test server. It checks the payday arithmetic, a real scenario download, invalid input recovery, language changes, privacy on exit and a connection loss. The suite also exercises search, filters, bookmarks, drafts, retries, the full journaling path, recall, keyboard focus, profile changes, the spending log, routing, storage failures and bootstrap recovery. It also checks encrypted profile isolation, language changes, time and format settings, the budget simulator, video resume, model integration and service failure. Model and web requests are stubbed during CI. It checks for horizontal page overflow at 320–1440 pixels with 100% and 200% text, and runs automated axe WCAG 2.1 A and AA checks on key screens. These checks complement manual keyboard, screen-reader and device testing.
 
 ## Storage and privacy
+
+The payday planner keeps its four values and optional repair in the active component only. Switching language keeps the calculation on screen. Navigating away, signing in or reloading clears it. No figures are passed to search, an employer, an analytics service or the device profile. A downloaded plan is an unencrypted file that stays on the device until the learner deletes it. Keep private amounts out of search questions.
 
 Guest progress remains in unencrypted localStorage scoped to the site path. The original guest storage format is supported. Creating a profile starts a separate record in IndexedDB. Device profiles derive an identifier and an AES-GCM key from the username and Indian mobile number with PBKDF2. A new random IV protects each write. The raw number is neither saved by the app nor submitted to a server. A per-tab session in sessionStorage permits reloads and contains key material. Sign out before leaving a shared device.
 
@@ -130,6 +142,7 @@ The optional Listen control uses the browser’s speech synthesis engine. Voice 
 | --- | --- |
 | [src/catalog.rs](src/catalog.rs) and [src/lessons.rs](src/lessons.rs) | Topic labels, search vocabulary, lesson content, practice choices and feedback |
 | [src/learner.rs](src/learner.rs) | Mastery, resume order, review scheduling, streaks and data validation |
+| [src/payday.rs](src/payday.rs) and [src/app/payday.rs](src/app/payday.rs) | Rupee parsing, daily limits, reversible expense, recall and local download |
 | [src/plan.rs](src/plan.rs) | Personalised ranking and time-based entry points |
 | [static/platform.js](static/platform.js) | Web Crypto, IndexedDB, language loading and external lookups |
 | [static/i18n](static/i18n) | One on-demand message dictionary per Indian language |

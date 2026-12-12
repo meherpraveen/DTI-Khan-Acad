@@ -2465,7 +2465,7 @@ body:has(dialog[open]) {
 .choices,
 .choices button,
 .languages button,
-.phone,
+div.phone,
 .recommend,
 .actions,
 .source,
@@ -2530,7 +2530,7 @@ dialog .wide {
   width: 100%;
   margin-top: 6px;
 }
-.phone,
+div.phone,
 .amount {
   background: var(--paper);
   padding-left: 14px;
@@ -2725,7 +2725,7 @@ dialog .wide {
 }
 .bar .icon,
 .choices .icon,
-.phone,
+div.phone,
 .lab-link > .icon,
 .external-list .icon,
 .languages .icon,

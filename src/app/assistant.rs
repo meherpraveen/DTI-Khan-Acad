@@ -76,6 +76,9 @@ pub fn matches(query: &str) -> Vec<&'static Path> {
     for p in PATHS {
         let mut phrases = vec![t(keyword(p)), t(p.name), t(TOPICS[p.topic].0)];
         phrases.extend(p.lessons.iter().map(|l| t(l.title)));
+        if p.slug == "budget" {
+            phrases.extend(["First salary", "Payday planner"].map(t));
+        }
         let mut score = 0;
         for (i, s) in phrases.iter().enumerate() {
             if normalized.contains(s.trim()) {
@@ -597,6 +600,9 @@ pub fn Answer(props: &AnswerProps) -> Html {
                     <a class="secondary" target="_blank" href={if response.link.is_empty(){format!("https://{}.wikipedia.org/wiki/Special:Search?search={}",locale(),js_sys::encode_uri_component(subject))}else{response.link.clone()}} rel="noopener noreferrer">{t("Search Wikipedia")}{icon("external-link")}</a>
                 }
                 <button type="button" class="secondary" onclick={watch_now} aria-controls="video-results">{icon("circle-play")}{t("Watch videos")}</button>
+                if path.is_some_and(|p|p.slug=="budget") {
+                    <a class="text-link" href="#/payday">{icon("wallet")}{t("Payday planner")}</a>
+                }
             </div>
             <div id="more-learning" hidden={!*expanded}>
                 if *expanded {

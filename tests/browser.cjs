@@ -51,6 +51,82 @@ async function run() {
     }
     await page.goto(base)
     await wait('article.card')
+    assert.equal(await cards.count(), 4)
+    await page.waitForLoadState('networkidle')
+    const coldBytes = await page.evaluate(() =>
+      performance.getEntriesByType('resource').reduce((sum, r) => sum + r.transferSize, 0),
+    )
+    console.log('Cold homepage resource bytes', coldBytes)
+    assert.ok(coldBytes > 0 && coldBytes < 2_000_000, 'Keep uncompressed initial resources under 2 MB')
+    await audit('First salary')
+    await link('Plan my month').click()
+    await page.getByText('Remaining ₹6,000').waitFor()
+    const daily = page.locator('.plan-amount')
+    const repair = page.locator('.repair')
+    assert.equal(await daily.innerText(), '₹200')
+    await audit('Planner')
+    await button('Yes').click()
+    await wait('.plan-feedback strong')
+    assert.match(await page.locator('.plan-feedback').innerText(), /Correct!/)
+    await repair.click()
+    assert.equal(await daily.innerText(), '₹100')
+    assert.equal(await page.locator('.plan-feedback strong').count(), 0)
+    await button('Yes').click()
+    assert.match(await page.locator('.plan-feedback').innerText(), /Try another answer/)
+    await button('No').click()
+    assert.match(await page.locator('.plan-feedback').innerText(), /Correct!/)
+    await audit('After a surprise bill')
+    assert.equal(await page.locator('.plan-next').getAttribute('href'), '#/path/investing')
+    const cash = page.getByLabel('Money available now')
+    await cash.fill('२५,१२३')
+    await page.getByText('Shortfall ₹1,877').waitFor()
+    assert.equal(await daily.innerText(), '₹0')
+    assert.equal(await page.locator('.plan-next').getAttribute('href'), '#/path/budget')
+    const [download] = await Promise.all([page.waitForEvent('download'), link('Download plan').click()])
+    assert.equal(download.suggestedFilename(), 'payday.txt')
+    const plan = require('node:fs').readFileSync(await download.path(), 'utf8')
+    assert.ok(plan.includes('₹25,123') && plan.includes('Phone repair') && plan.includes('Shortfall  ₹1,877'))
+    await cash.fill('28000.25')
+    await page.getByLabel('Days until payday').fill('0')
+    assert.equal(await page.locator('.plan-error').count(), 2)
+    assert.equal(await page.locator('a[download]').count(), 0)
+    assert.equal(await daily.count(), 0)
+    await audit('Invalid inputs')
+    await button('Reset example').click()
+    assert.equal(await daily.innerText(), '₹200')
+    await cash.fill('44678')
+    for (const language of ['hi', 'en']) {
+      await page.locator('.language-button').click()
+      await page.locator('.languages b[lang="' + language + '"]').click()
+      await page.locator('.payday-page[lang="' + language + '"]').waitFor()
+      assert.equal(await page.locator('#figure-0').inputValue(), '44678')
+      assert.equal(await daily.innerText(), '₹689')
+    }
+    // All arithmetic, active recall and download preparation work after a disconnection.
+    await page.context().setOffline(true)
+    await repair.click()
+    assert.equal(await daily.innerText(), '₹589')
+    await button('Yes').click()
+    assert.match(await page.locator('.plan-feedback').innerText(), /Correct!/)
+    await page.context().setOffline(false)
+    await link('Money essentials').click()
+    await link('Plan my month').click()
+    assert.equal(await cash.inputValue(), '30000')
+    assert.ok(
+      await page.evaluate(
+        () => ![JSON.stringify(localStorage), JSON.stringify(sessionStorage)].join().includes('44678'),
+      ),
+    )
+    await link('Explore').click()
+    const field = page.getByRole('searchbox')
+    await field.pressSequentially('salary')
+    assert.equal(await field.inputValue(), 'salary')
+    assert.match(await cards.first().innerText(), /simple budget/)
+    await field.press('Enter')
+    await link('Payday planner').waitFor()
+    await button('Clear search').click()
+    await link('All lessons').click()
+    await wait('.time-choices')
     assert.equal(await cards.count(), 16)
     await audit('Explore')
     await button('Money').click()
@@ -151,6 +227,7 @@ async function run() {
     for (const route of [
       '',
       'learning',
+      'payday',
       'progress',
       'lesson/budget/1',
       'lesson/budget/1/practice',
@@ -162,6 +239,7 @@ async function run() {
         {
           '': '.hero',
           learning: '.tabs',
+          payday: '.plan-output',
           progress: '.stats',
           'lesson/budget/1': '.log',
           'lesson/budget/1/practice': '.options',
@@ -197,7 +275,7 @@ async function run() {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.setViewportSize({ width: 390, height: 840 })
     await page.goto(base)
-    await wait('.time-choices')
+    await wait('.payday-hero')
     await page.locator('.sign-in').click()
     await audit('Sign in')
     const signIn = async (fresh = false, number = '9999999999') => {
@@ -356,6 +434,18 @@ async function run() {
         await page.reload()
         await page.locator('html[lang="hi-IN"]').waitFor()
       }
+      await page.locator('.payday-start a').click()
+      await wait('.plan-amount')
+      await page.locator('.repair').click()
+      assert.equal(await page.locator('.plan-amount').innerText(), '₹100')
+      await page.setViewportSize({ width: 320, height: 770 })
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        lang + ' planner overflow',
+      )
+      await page.locator('.plan-check button').last().click()
+      await wait('.plan-feedback strong')
+      await page.locator('.brand').click()
       await input.fill(lang === 'hi' ? 'बजट' : 'Budget')
       await input.press('Enter')
       await wait('.answer-text')

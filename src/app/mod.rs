@@ -5,6 +5,7 @@ mod account;
 use account::{Languages, Panel, Panels, Personalize, SignIn, use_panels};
 mod assistant;
 mod experience;
+mod payday;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
 use web_sys::{
@@ -67,6 +68,7 @@ fn heading(raw: &str) -> Text {
         ["review"] => "Quick review",
         ["path", id] | ["quick", id, ..] => find(id).map_or("Explore", |p| p.name),
         ["lab"] => "Practice Lab",
+        ["payday"] => "Payday planner",
         ["lesson", id, step, ..] => find(id)
             .and_then(|p| p.lessons.get(step.parse::<usize>().ok()?.checked_sub(1)?))
             .map_or("Lesson", |l| l.title),
@@ -134,7 +136,10 @@ pub fn App() -> Html {
     };
     let r = route(&current);
     let content = match r.as_slice() {
-        [""] | ["explore"] => html! {<Explore filters={filters.clone()}/>},
+        [""] | ["explore"] => {
+            html! {<Explore filters={filters.clone()} library={r[0]=="explore"}/>}
+        }
+        ["payday"] => html! {<payday::Planner back={filters.back_label()} language={locale()}/>},
         ["path", slug] => {
             find(slug).map_or_else(missing, |path| html! {<experience::Overview {path}/>})
         }
@@ -166,7 +171,14 @@ pub fn App() -> Html {
         }
         _ => missing(),
     };
-    let home = matches!(r[0], "" | "explore");
+    // Language changes should translate the current scenario in place. A
+    // profile change still discards the private inputs on a shared phone.
+    let view_key = if r[0] == "payday" {
+        format!("payday-{}", signed())
+    } else {
+        format!("{}-{}", locale(), signed())
+    };
+    let home = matches!(r[0], "" | "explore" | "payday");
     let active = if home {
         0
     } else if r[0] == "progress" {
@@ -220,7 +232,7 @@ pub fn App() -> Html {
               </div>
             </div>
           </header>
-          <main key={format!("{}-{}",locale(),signed())} id="content" tabindex="-1" ref={main}>
+          <main key={view_key} id="content" tabindex="-1" ref={main}>
             if let Some(msg)=state.warning {<div role="status" class="warning">{icon("circle-alert")}{t(msg)}</div>}
             {content}
           </main>

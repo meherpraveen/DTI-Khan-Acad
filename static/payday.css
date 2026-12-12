@@ -1,0 +1,676 @@
+/* A short, private salary exercise is the entry point. The full library
+   retains the time, subject and preference controls. */
+.hero.payday-hero {
+  min-height: 0;
+  padding: 0;
+  background: linear-gradient(110deg, #e0f6ed 15%, #d3f3e6 64%, #dff7ea);
+}
+.payday-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding-block: clamp(24px, 2vw, 34px);
+}
+.payday-copy {
+  padding-block: 18px;
+}
+.payday-kicker,
+.payday-start,
+.payday-start small,
+.plan-privacy,
+.cash-key,
+.cash-key span,
+.balance-line,
+.plan-next,
+.plan-check,
+.repair,
+.plan-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.payday-kicker {
+  color: var(--forest);
+  font-weight: 750;
+  font-size: 0.92rem;
+  letter-spacing: 0.005em;
+}
+.payday-kicker i {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+}
+.payday-hero .payday-copy h1 {
+  margin: 15px 0 0;
+  max-width: none;
+  font-size: clamp(2.4rem, 4.32vw, 3.85rem);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+.payday-hero .payday-copy p {
+  color: var(--body);
+  max-width: 43ch;
+  font-size: clamp(1rem, 1.37vw, 1.15rem);
+  line-height: 1.55;
+  margin: 15px 0 26px;
+  text-wrap: pretty;
+}
+.wallet-art {
+  display: block;
+  justify-self: center;
+  width: 100%;
+  height: auto;
+  max-width: 474px;
+}
+.payday-start {
+  gap: 12px 22px;
+  flex-wrap: wrap;
+}
+.payday-start .primary {
+  font-size: 1rem;
+  padding: 14px 24px;
+  gap: 15px;
+}
+.payday-start small,
+.plan-privacy {
+  font-size: 0.84rem;
+  color: var(--body);
+  gap: 7px;
+}
+.payday-start small .icon,
+.plan-privacy .icon {
+  width: 16px;
+  height: 16px;
+}
+.home-tools {
+  display: grid;
+  grid-template-columns: 1fr minmax(17rem, 42%) auto;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 32px 0 23px;
+}
+.home-tools h2 {
+  font-size: clamp(1.44rem, 2.25vw, 1.9rem);
+  letter-spacing: -0.035em;
+}
+.home-tools .hero-body {
+  width: 100%;
+  min-width: 0;
+}
+.home-tools .searchbox {
+  min-height: 50px;
+  padding: 4px 5px 4px 17px;
+  box-shadow: var(--shadow);
+  border-color: color-mix(in srgb, var(--muted) 42%, var(--paper));
+}
+.home-tools .searchbox > .icon {
+  width: 20px;
+}
+.home-tools .searchbox input {
+  font-size: 1rem;
+  padding-inline: 11px;
+}
+.home-tools .submit {
+  width: 42px;
+  height: 42px;
+}
+.home-tools .all-lessons {
+  justify-self: end;
+}
+.browse.essentials {
+  padding-top: 0;
+}
+.browse.essentials :is(.recommend, .resume) {
+  margin-top: 0;
+  margin-bottom: 24px;
+}
+/* The form and its result remain together; no network round trip or submit step. */
+.payday-page {
+  max-width: 1020px;
+  padding-block: 20px 48px;
+}
+.payday-page > h1 {
+  font: 580 clamp(2rem, 4vw, 3rem) / 1.2 var(--serif);
+  letter-spacing: -0.04em;
+  margin-block: 10px;
+}
+.plan-privacy {
+  margin-bottom: 24px;
+}
+.plan-layout {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.plan-inputs,
+.plan-output,
+.plan-check {
+  padding: clamp(20px, 2.2vw, 32px);
+}
+.payday-page h2:not(.eyebrow) {
+  font-size: 1.24rem;
+}
+.plan-inputs .row {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+.figure-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(116px, 39%);
+  align-items: center;
+  gap: 6px 14px;
+  padding-block: 7px;
+}
+.figure-row label {
+  font-weight: 620;
+  font-size: 0.92rem;
+}
+.plan-field {
+  border: 1px solid color-mix(in srgb, var(--muted) 68%, var(--paper));
+  background: var(--paper);
+  border-radius: 11px;
+  padding: 0 12px;
+  gap: 0;
+  color: var(--muted);
+}
+.plan-field input {
+  border: none;
+  min-width: 0;
+  width: 100%;
+  text-align: right;
+  font-weight: 680;
+  height: 45px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.plan-field:focus-within {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.plan-field input:focus {
+  outline: none;
+}
+.plan-field:has([aria-invalid='true']) {
+  border: 2px solid var(--red);
+}
+.plan-error {
+  grid-column: 1/-1;
+  color: var(--red);
+}
+.repair {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  margin-top: 16px;
+  gap: 12px;
+  text-align: left;
+  font-size: 0.94rem;
+  font-weight: 680;
+}
+.repair span {
+  flex: 1;
+}
+.repair small {
+  display: block;
+  color: var(--body);
+  font-weight: 520;
+  font-size: 0.84rem;
+}
+.repair i {
+  display: block;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  background: var(--muted);
+  border-radius: 30px;
+  padding: 4px;
+}
+.repair i::after {
+  content: '';
+  display: block;
+  background: var(--paper);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  transition: transform var(--fast);
+}
+.repair[aria-pressed='true'] {
+  background: var(--honey);
+}
+.repair[aria-pressed='true'] i {
+  background: var(--green);
+}
+.repair[aria-pressed='true'] i::after {
+  transform: translateX(18px);
+}
+.plan-output {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  justify-content: center;
+  background: var(--mint);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.plan-output.gap {
+  background: var(--honey);
+}
+.plan-output.gap b {
+  color: var(--red);
+}
+.plan-amount {
+  display: block;
+  color: var(--forest);
+  font: 580 clamp(2.7rem, 4.6vw, 4.4rem) / 1.14 var(--serif);
+  font-variant-numeric: tabular-nums;
+  margin-block: 8px 12px;
+  letter-spacing: -0.04em;
+}
+.balance-line,
+.cash-key {
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+.balance-line {
+  justify-content: space-between;
+}
+.cash-bar {
+  display: flex;
+  width: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  margin: 20px 0 12px;
+  height: 14px;
+  background: var(--line);
+}
+.cash-bar i {
+  transition: flex-grow 0.22s ease;
+}
+.cash-key {
+  font-size: 0.81rem;
+  gap: 4px 16px;
+}
+.cash-key span {
+  gap: 6px;
+}
+.cash-key span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+.cash-bar i:nth-child(1),
+.cash-key span:first-child::before {
+  background: var(--forest);
+}
+.cash-bar i:nth-child(2),
+.cash-key span:nth-child(2)::before {
+  background: #6f7dd1;
+}
+.cash-bar i:nth-child(3),
+.cash-key span.cost::before {
+  background: #ec7957;
+}
+.cash-bar i:nth-child(4),
+.cash-key span.flexible::before {
+  background: #e5b236;
+}
+.plan-output p {
+  margin-block: 24px;
+  font-size: 0.94rem;
+}
+.plan-output a {
+  align-self: flex-start;
+}
+.plan-check {
+  margin-block: 22px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px 28px;
+}
+.plan-check > div:first-child {
+  flex: 1 1 350px;
+}
+.plan-check p {
+  margin-top: 6px;
+  font-weight: 640;
+}
+.plan-check button {
+  min-width: 84px;
+}
+.plan-check button[aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--forest);
+  background: var(--mint);
+}
+.plan-feedback {
+  width: 100%;
+}
+.plan-feedback:empty {
+  display: none;
+}
+.plan-next {
+  border-radius: 14px;
+  gap: 16px;
+  padding: 14px;
+  margin-bottom: 20px;
+}
+.plan-next img {
+  object-fit: cover;
+  border-radius: 10px;
+}
+.plan-next div {
+  flex: 1;
+}
+.plan-next small {
+  display: block;
+  color: var(--forest);
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .plan-next:hover,
+  .repair:hover {
+    box-shadow: var(--shadow);
+    background: var(--mint);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .hero.payday-hero {
+    background: linear-gradient(110deg, #12362f, #174536);
+  }
+}
+@media (max-width: 990px) {
+  .payday-intro {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+  .payday-start {
+    gap: 10px 16px;
+  }
+  .payday-start .primary {
+    font-size: 0.95rem;
+    padding: 13px 19px;
+  }
+  .payday-start small {
+    font-size: 0.78rem;
+  }
+  .home-tools {
+    gap: 16px;
+  }
+  .home-tools .searchbox input::placeholder {
+    font-size: 0.86rem;
+  }
+}
+@media (max-width: 830px) {
+  .plan-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .payday-page {
+    max-width: 620px;
+  }
+  .plan-output {
+    padding: 24px;
+  }
+  .plan-inputs .row {
+    margin-bottom: 3px;
+  }
+  .plan-output p {
+    margin-block: 14px;
+  }
+  .plan-check {
+    margin-top: 16px;
+  }
+  .cash-bar {
+    margin-block: 14px 8px;
+  }
+  .plan-check {
+    gap: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .home-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 20px 0 15px;
+  }
+  .home-tools .hero-body,
+  html:not(:lang(en)) .home-tools .hero-body {
+    grid-area: 1 / 1 / 2 / 3;
+    width: 100%;
+  }
+  .payday-hero .payday-copy h1 {
+    margin-top: 10px;
+    font-size: clamp(2.05rem, 5.2vw, 2.35rem);
+  }
+  .payday-hero .payday-copy p {
+    font-size: 0.96rem;
+    margin: 12px 0 18px;
+  }
+  .payday-intro {
+    gap: 10px;
+    padding-block: 28px;
+  }
+  .payday-copy {
+    padding-block: 0;
+  }
+  .payday-start {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .payday-kicker {
+    font-size: 0.83rem;
+  }
+  .home-tools h2 {
+    font-size: 1.28rem;
+  }
+  .home-tools .all-lessons {
+    font-size: 0.85rem;
+    gap: 6px;
+  }
+}
+@media (max-width: 540px) {
+  .payday-intro {
+    position: relative;
+    display: block;
+    padding-block: 26px;
+  }
+  .payday-hero .payday-copy h1 {
+    font-size: clamp(2rem, 7.7vw, 2.55rem);
+    max-width: 100%;
+    text-wrap: balance;
+    margin-top: 9px;
+  }
+  .payday-hero .payday-copy p {
+    margin: 12px 0 18px;
+    max-width: 65%;
+    font-size: 0.92rem;
+  }
+  .payday-start small {
+    font-size: 0.74rem;
+  }
+  .payday-start .primary {
+    font-size: 0.92rem;
+    gap: 10px;
+    padding: 12px 17px;
+  }
+  .wallet-art {
+    position: absolute;
+    right: -2%;
+    width: 42%;
+    bottom: 18%;
+    pointer-events: none;
+  }
+  html:not(:lang(en)) .payday-start {
+    max-width: 58%;
+  }
+  html:not(:lang(en)) .payday-hero .payday-copy p {
+    max-width: 100%;
+  }
+  html:not(:lang(en)) .wallet-art {
+    bottom: 6%;
+  }
+  .home-tools {
+    gap: 12px 6px;
+    padding-block: 20px 10px;
+  }
+  .payday-page {
+    padding-top: 12px;
+  }
+  .plan-privacy {
+    margin-bottom: 16px;
+    font-size: 0.81rem;
+  }
+  .plan-inputs,
+  .plan-output,
+  .plan-check {
+    padding: 16px;
+  }
+  .payday-page h2:not(.eyebrow) {
+    font-size: 1.03rem;
+  }
+  .plan-inputs .text-link {
+    font-size: 0.8rem;
+    gap: 6px;
+  }
+  .figure-row {
+    gap: 5px;
+    padding-block: 5px;
+  }
+  .figure-row label {
+    font-size: 0.85rem;
+  }
+  .plan-field input {
+    height: 42px;
+  }
+  .plan-field {
+    padding-inline: 8px;
+  }
+  .repair {
+    margin-top: 10px;
+    padding: 10px;
+  }
+  .plan-amount {
+    font-size: 2.6rem;
+  }
+  .plan-output p {
+    font-size: 0.88rem;
+  }
+  .plan-next {
+    padding: 10px 0;
+  }
+  .plan-next img {
+    width: 60px;
+    height: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .repair i::after,
+  .cash-bar i {
+    transition: none;
+  }
+}
+
+.daily-compare {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.daily-compare del {
+  font-size: 1.33rem;
+  color: var(--body);
+}
+.home-tools .searchbox input {
+  text-overflow: ellipsis;
+}
+.home-tools .search-privacy {
+  margin: 10px auto 0;
+}
+@media (max-width: 350px) {
+  .wallet-art {
+    width: 37%;
+    bottom: 22%;
+  }
+  .payday-hero .payday-copy p {
+    max-width: 62%;
+  }
+  .payday-start .primary {
+    font-size: 0.87rem;
+    padding-inline: 14px;
+  }
+  .home-tools .searchbox input::placeholder {
+    font-size: 0.77rem;
+  }
+}
+
+/* At larger system font sizes, stack controls before they compete for space. */
+main:has(.payday-hero),
+main:has(.payday-page) {
+  container: money / inline-size;
+}
+@container money (max-width: 51rem) {
+  .home-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .home-tools .hero-body {
+    grid-area: 1 / 1 / 2 / 3;
+    width: 100%;
+  }
+  .plan-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container money (max-width: 19.99rem) {
+  .wallet-art {
+    display: none;
+  }
+  html .payday-hero .payday-copy p,
+  html .payday-hero .payday-start {
+    max-width: none;
+  }
+  .home-tools {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .home-tools .hero-body {
+    order: -1;
+  }
+  .home-tools .searchbox > .icon {
+    display: none;
+  }
+  .home-tools .searchbox {
+    padding-left: 6px;
+  }
+  .payday-kicker,
+  .plan-next,
+  .repair {
+    flex-wrap: wrap;
+  }
+  .plan-next img {
+    display: none;
+  }
+  .repair > .icon {
+    display: none;
+  }
+  .figure-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-field input {
+    height: 1.85em;
+  }
+  .plan-check .actions {
+    flex-wrap: wrap;
+  }
+  .plan-check button {
+    min-width: 0;
+  }
+}
