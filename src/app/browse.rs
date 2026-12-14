@@ -9,6 +9,7 @@ pub struct Filters {
     follow_up: String,
     turn: u32,
     minutes: u8,
+    area: Option<usize>,
 }
 
 #[derive(Properties, PartialEq)]
@@ -20,7 +21,7 @@ pub struct ExploreProps {
 impl Filters {
     pub fn back_label(&self) -> String {
         t(if self.query.trim().is_empty() {
-            "Money essentials"
+            "Explore courses"
         } else {
             "Search results"
         })
@@ -48,6 +49,7 @@ impl Filters {
 #[component]
 pub fn Explore(props: &ExploreProps) -> Html {
     let state = use_store();
+    let panels = use_panels();
     let f = &props.filters;
     let input = use_node_ref();
     let submitted = !f.submitted.is_empty();
@@ -140,10 +142,7 @@ pub fn Explore(props: &ExploreProps) -> Html {
     let landing = !submitted && !props.library;
     let home = exploring && landing;
     let paths = if home {
-        ["budget", "payments", "investing", "discount"]
-            .into_iter()
-            .filter_map(find)
-            .collect()
+        courses::featured(f.area)
     } else if exploring && state.user.prefs.configured {
         state.user.ranked(PATHS.iter().collect())
     } else {
@@ -196,22 +195,18 @@ pub fn Explore(props: &ExploreProps) -> Html {
             </div>
           </section>
           if home {
-            <section class="wrap payday-hero" aria-labelledby="payday-title">
-              <img class="wallet-art" src="images/payday.webp" width="864" height="576" alt=""/>
-              <div class="payday-copy">
-                <div class="payday-kicker">{t("First salary")}<i/>{minutes(2)}</div>
-                <h2 id="payday-title">{t("Make your salary last.")}</h2>
-                <p>{t("Find your daily spending limit and see how a surprise bill changes it.")}</p>
-              </div>
-              <div class="payday-start">
-                <a class="primary" href="#/payday">{t("Plan my month")}{icon("arrow-right")}</a>
-                <small>{icon("lock")}{t("No bank details needed")}</small>
-              </div>
-            </section>
+            if state.user.next().is_some() || state.user.flashcard.is_some() {<div class="wrap home-resume"><Continue/></div>}
+            else if state.user.revision_due(state.day){
+                <div class="wrap home-resume"><a class="resume" href="#/review">{icon("rotate-ccw")}
+                    <div><h3>{t("Review due")}</h3><span>{plural(state.user.review().len(),"question")}</span></div>
+                    <span class="primary"><span>{t("Start review")}</span>{icon("arrow-right")}</span>
+                </a></div>
+            }
+            else if state.user.prefs.configured {<div class="wrap home-resume"><experience::Today compact={true}/></div>}
           }
           if landing {
             <div class="home-tools wrap">
-              <h2>{t(if home{"Money essentials"}else{"Search results"})}</h2>
+              <h2>{t(if home{"Explore courses"}else{"Search results"})}</h2>
               <a class="text-link all-lessons" href="#/explore" onclick={let f=f.clone();Callback::from(move |_|f.set(Filters::default()))}>{t("All lessons")}{icon("arrow-right")}</a>
             </div>
           }
@@ -220,13 +215,12 @@ pub fn Explore(props: &ExploreProps) -> Html {
                 <assistant::Answer key={format!("{}:{}",locale(),f.submitted)} subject={f.submitted.clone()} follow_up={f.follow_up.clone()} turn={f.turn} onask={reply}/>
                 if total>0 {<h2 class="related">{t("Related lessons")}</h2>}
             }else if home {
-                if state.user.next().is_some() {<Continue/>}
-                else if state.user.prefs.configured {<experience::Today compact={true}/>}
+                {courses::tabs(f.area, {let f=f.clone(); Callback::from(move |area|f.set(Filters{area,..(*f).clone()}))})}
             }else if landing {
                 <div role="status" class="sr">{plural(total,"path")}</div>
             }else{
             if unfiltered {
-              <a class="back" href="#/">{icon("arrow-left")}{t("Money essentials")}</a>
+              <a class="back" href="#/">{icon("arrow-left")}{t("Explore courses")}</a>
               <experience::Today/>
             }
             <div class="row results-head">
@@ -267,10 +261,11 @@ pub fn Explore(props: &ExploreProps) -> Html {
             } else if total>0 {
               <div class="cards">
                 {for results.into_iter().enumerate().map(|(i,path)|html!{
-                    <Card key={path.slug} {path} detailed={!exploring} eager={i<4} best={!exploring && i==0 && total>1}/>
+                    if home {<courses::Tile key={path.slug} {path}/>} else {<Card key={path.slug} {path} detailed={!exploring} eager={i<4} best={!exploring && i==0 && total>1}/>}
                 })}
               </div>
             }
+            if home {{courses::workshops(f.area,panels)}}
           </section>
         </>
     }
@@ -295,7 +290,7 @@ pub fn Bookmark(props: &BookmarkProps) -> Html {
         e.stop_propagation();
         state.dispatch(Action::Save(path.slug));
     });
-    html! {<button class={classes!("save",saved.then_some("selected"))} title={t(title)} aria-label={format!("{} {}",t("Save"),t(path.lessons[0].title))} aria-pressed={saved.to_string()} {onclick}>
+    html! {<button class={classes!("save",saved.then_some("selected"))} title={t(title)} aria-label={format!("{} {}",t(if saved{"Remove saved course"}else{"Save course"}),t(path.name))} aria-pressed={saved.to_string()} {onclick}>
     {icon("bookmark")}</button>}
 }
 
@@ -348,16 +343,31 @@ pub fn Card(props: &CardProps) -> Html {
 #[component]
 pub fn Continue() -> Html {
     let state = use_store();
+    if state.user.next().is_none_or(|p| !state.user.practicing(p))
+        && let Some((slug, step, card)) = &state.user.flashcard
+        && let Some(p) = find(slug)
+    {
+        return html! {<a class="resume" href={format!("#/quick/{slug}/{}",step+1)}>
+        <img src={p.image()} alt=""/><div><span class="eyebrow">{t("Quick Learn")}</span><h3>{t(p.lessons[*step].title)}</h3>
+        <span class="muted">{format!("{} / 3", card+1)}</span></div><span class="primary"><span>{t("Continue")}</span>{icon("arrow-right")}</span></a>};
+    }
     let Some(path) = state.user.next() else {
         return Html::default();
     };
     let index = state.user.count(path);
     let lesson = &path.lessons[index];
+    let practice = state.user.practicing(path);
+    let quick = !practice && state.user.prefs.minutes == 2 && lesson.minutes > 2;
+    let href = if quick {
+        format!("#/quick/{}/{}", path.slug, index + 1)
+    } else {
+        state.user.resume(path)
+    };
     html! {
-        <a class="resume" href={state.user.resume(path)}>
+        <a class="resume" {href}>
             <img src={path.image()} alt=""/>
-            <div><span class="eyebrow">{t("Continue learning")}</span><h3>{t(lesson.title)}</h3>
-            <span class="muted">{format!("{} {} / {STEPS} · {}",t("Lesson"),index+1,minutes(lesson.minutes))}</span></div>
+            <div><span class="eyebrow">{t(if practice{"Resume practice"}else if quick{"Quick Learn"}else{"Continue learning"})}</span><h3>{t(lesson.title)}</h3>
+            <span class="muted">{format!("{} {} / {STEPS} · {}",t("Lesson"),index+1,if practice{plural(1,"question")}else if quick{minutes(2)}else{minutes(lesson.minutes)})}</span></div>
             <span class="primary"><span>{t("Continue")}</span>{icon("arrow-right")}</span>
         </a>
     }

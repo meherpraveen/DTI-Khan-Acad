@@ -1,6 +1,3 @@
-.payday-kicker,
-.payday-start,
-.payday-start small,
 .plan-privacy,
 .cash-key,
 .cash-key span,
@@ -13,13 +10,11 @@
   align-items: center;
   gap: 10px;
 }
-.payday-start small,
 .plan-privacy {
   font-size: 0.84rem;
   color: var(--body);
   gap: 7px;
 }
-.payday-start small .icon,
 .plan-privacy .icon {
   width: 16px;
   height: 16px;
@@ -382,7 +377,6 @@
   font-size: 1.33rem;
   color: var(--body);
 }
-main:has(.home-tools),
 main:has(.payday-page) {
   container: money / inline-size;
 }
@@ -413,164 +407,5 @@ main:has(.payday-page) {
   }
   .plan-check button {
     min-width: 0;
-  }
-}
-
-.payday-hero {
-  margin-top: 30px;
-  display: grid;
-  grid-template-columns: min(18%, 182px) minmax(0, 1fr) auto;
-  gap: clamp(18px, 2.5vw, 38px);
-  align-items: center;
-  background: var(--honey);
-  border-radius: 22px;
-  padding: 20px clamp(22px, 3vw, 46px) 20px 24px;
-}
-.wallet-art {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.payday-kicker {
-  color: var(--forest);
-  font-weight: 730;
-  font-size: 0.84rem;
-  gap: 9px;
-}
-.payday-kicker i {
-  height: 4px;
-  width: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.payday-copy h2 {
-  font: 580 clamp(1.65rem, 2.55vw, 2.2rem) / 1.16 var(--serif);
-  letter-spacing: -0.037em;
-  margin: 5px 0 7px;
-}
-.payday-copy p {
-  font-size: 0.94rem;
-  color: var(--body);
-  text-wrap: pretty;
-}
-.payday-start {
-  flex-direction: column;
-  gap: 9px;
-  max-width: 17rem;
-  text-align: center;
-}
-.payday-start small {
-  font-size: 0.77rem;
-}
-.payday-start .primary {
-  font-size: 0.96rem;
-  padding: 13px 22px;
-  gap: 12px;
-}
-.home-tools {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 24px 0 16px;
-}
-.home-tools h2 {
-  font-size: clamp(1.32rem, 2.2vw, 1.85rem);
-  letter-spacing: -0.03em;
-}
-.home-tools .all-lessons {
-  flex-shrink: 0;
-}
-@media (prefers-color-scheme: dark) {
-  .payday-hero {
-    background: #293328;
-  }
-}
-@container money (max-width:58rem) {
-  .payday-hero {
-    gap: 17px;
-    padding-inline: 19px;
-    grid-template-columns: 16% minmax(0, 1fr) minmax(0, 28%);
-  }
-  .payday-start .primary {
-    padding-inline: 16px;
-  }
-}
-@container money (max-width:44rem) {
-  .payday-hero {
-    margin-top: 20px;
-    padding: 18px;
-    grid-template-columns: minmax(0, 1fr) min(33%, 139px);
-    border-radius: 18px;
-    gap: 14px 8px;
-  }
-  .wallet-art {
-    grid-area: 1 / 2;
-  }
-  .payday-copy {
-    grid-area: 1 / 1;
-  }
-  .payday-kicker {
-    font-size: 0.78rem;
-  }
-  .payday-copy h2 {
-    font-size: clamp(1.43rem, 4vw, 1.7rem);
-    margin-block: 6px;
-  }
-  .payday-copy p {
-    font-size: 0.855rem;
-  }
-  .payday-start {
-    grid-column: 1/-1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    max-width: none;
-    gap: 8px 14px;
-  }
-  .payday-start small {
-    flex: 1 1 7rem;
-    font-size: 0.75rem;
-    text-align: left;
-    max-width: 13rem;
-  }
-  .payday-start .primary {
-    padding: 11px 15px;
-    gap: 8px;
-    font-size: 0.85rem;
-  }
-  .home-tools {
-    padding: 14px 0 9px;
-  }
-  .home-tools .all-lessons {
-    font-size: 0.85rem;
-    gap: 5px;
-    max-width: 46%;
-  }
-}
-@container money (max-width:22rem) {
-  .payday-start small {
-    flex-basis: auto;
-  }
-  .payday-hero {
-    padding: 15px;
-  }
-  .payday-kicker {
-    flex-wrap: wrap;
-  }
-}
-@container money (max-width:18rem) {
-  .wallet-art {
-    display: none;
-  }
-  .payday-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .home-tools {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-  }
-  .home-tools .all-lessons {
-    max-width: none;
   }
 }

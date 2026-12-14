@@ -1,5 +1,6 @@
 //! A short cash-flow rehearsal. Keep edits in component memory only.
-//! All amounts are whole rupees. Never round up a daily spending limit.
+//! The planner uses whole rupees, the lesson log uses integer paise.
+//! Never round up a daily spending limit.
 pub const BILL: i64 = 3_000;
 pub const DAILY_PURCHASE: i64 = 150;
 pub const EXAMPLE: [&str; 4] = ["30000", "18000", "6000", "30"];
@@ -14,18 +15,17 @@ pub struct Plan {
 }
 
 // Accept keyboards using the scripts supported by our language picker.
-// Reject signs, decimals, invalid grouping and overlong numbers. Never
-// silently drop an invalid digit or treat a missing bill as zero.
-pub fn amount(value: &str) -> Option<i64> {
+// Keep separators for validation so 1,500 can never turn into 1.50.
+fn normalize(value: &str) -> Option<String> {
     let value = value.trim();
     let raw = value.strip_prefix('₹').unwrap_or(value).trim();
-    if raw.len() > 36 {
+    if raw.len() > 48 {
         return None;
     }
     let mut digits = String::new();
     for ch in raw.chars() {
-        if ch == ',' {
-            digits.push(',');
+        if matches!(ch, ',' | '.') {
+            digits.push(ch);
             continue;
         }
         let n = [
@@ -35,15 +35,43 @@ pub fn amount(value: &str) -> Option<i64> {
         .find_map(|zero| (ch as u32).checked_sub(zero).filter(|&v| v < 10))?;
         digits.push(char::from_digit(n, 10)?);
     }
+    Some(digits)
+}
+
+fn whole(digits: &str, max_digits: usize) -> Option<i64> {
     let plain = digits.replace(',', "");
-    if plain.len() > 8 {
+    if plain.len() > max_digits {
         return None;
     }
     let n = plain.parse().ok()?;
-    if digits.contains(',') && Some(digits.as_str()) != rupees(n).strip_prefix('₹') {
+    if digits.contains(',') && Some(digits) != rupees(n).strip_prefix('₹') {
         return None;
     }
     Some(n)
+}
+
+pub fn amount(value: &str) -> Option<i64> {
+    whole(&normalize(value)?, 8)
+}
+
+/// A spending log entry has at most two decimal places. Never round a
+/// fractional paise or use floating point to decide if the budget balances.
+pub fn expense_paise(value: &str) -> Option<i64> {
+    let digits = normalize(value)?;
+    let (units, fraction) = match digits.split_once('.') {
+        Some((units, tail)) => {
+            let scale = match tail.len() {
+                1 => 10,
+                2 => 1,
+                _ => return None,
+            };
+            let fraction = tail.parse::<i64>().ok()? * scale;
+            (if units.is_empty() { "0" } else { units }, fraction)
+        }
+        None => (digits.as_str(), 0),
+    };
+    let paise = whole(units, 10)? * 100 + fraction;
+    (paise <= 100_000_000_000).then_some(paise)
 }
 
 pub fn parse_fields(input: &[String; 4]) -> [Option<i64>; 4] {
@@ -69,8 +97,14 @@ impl Plan {
     pub fn daily(self) -> i64 {
         self.left().max(0) / self.days
     }
+    pub fn purchase_cost(self) -> i64 {
+        DAILY_PURCHASE * self.days
+    }
+    pub fn after_purchase(self) -> i64 {
+        self.left() - self.purchase_cost()
+    }
     pub fn fits(self) -> bool {
-        self.left() >= DAILY_PURCHASE * self.days
+        self.after_purchase() >= 0
     }
     pub fn next(self) -> &'static str {
         if self.left() < 0 {
@@ -115,6 +149,54 @@ mod tests {
         assert_eq!(other.next(), "investing");
         assert!(plan(["4500", "0", "0", "30"], false).unwrap().fits());
         assert!(!plan(["4499", "0", "0", "30"], false).unwrap().fits());
+    }
+    #[test]
+    fn recall_distinguishes_the_current_balance_from_the_result() {
+        for (inputs, repair, before, after) in [
+            (EXAMPLE, false, 6000, 1500),
+            (EXAMPLE, true, 3000, -1500),
+            (["24,000", "18,500", "2,500", "20"], false, 3000, 0),
+            (["24,000", "19,700", "2,500", "20"], true, -1200, -4200),
+        ] {
+            let p = plan(inputs, repair).unwrap();
+            assert_eq!(p.left(), before);
+            assert_eq!(p.purchase_cost(), before - after);
+            assert_eq!(p.after_purchase(), after);
+            assert_eq!(p.fits(), after >= 0);
+        }
+    }
+    #[test]
+    fn spending_log_accepts_grouping_and_exact_paise() {
+        for (input, expected) in [
+            ("1,500", 150_000),
+            ("₹ १,००,०००.०५", 10_000_005),
+            ("২৫.৭", 2_570),
+            ("0.01", 1),
+            (".5", 50),
+            ("0", 0),
+            ("1,00,00,00,000.00", 100_000_000_000),
+        ] {
+            assert_eq!(expense_paise(input), Some(expected), "{input}");
+        }
+        for invalid in [
+            "",
+            "₹",
+            "1e2",
+            "-1",
+            "+1",
+            "12,34",
+            "0,500",
+            "1,5.30",
+            "1.005",
+            "1.",
+            "1..1",
+            "1.0,",
+            "1,00,00,00,000.01",
+        ] {
+            assert_eq!(expense_paise(invalid), None, "{invalid}");
+        }
+        assert_eq!(amount("१५,०००"), Some(15_000));
+        assert_eq!(amount("१५,०००.००"), None);
     }
     #[test]
     fn cash_is_conserved_without_negative_allowances() {

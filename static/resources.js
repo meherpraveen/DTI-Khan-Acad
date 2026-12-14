@@ -1,6 +1,50 @@
 // Locally indexed videos have fixed, checked destinations. The language model
 // never supplies a link, embed code or markup to the page.
 const curated = [
+  [
+    'phone|smartphone|pixel|android apps|phone basics',
+    '98X7Rw2_cCo',
+    'Find messages and photos on a Pixel phone',
+    'Google Help',
+  ],
+  [
+    'phone|smartphone|pixel|android apps|phone basics',
+    'uoSf0fSs0aQ',
+    'अपने Pixel फ़ोन पर मैसेज और फ़ोटो ढूंढें',
+    'Google Help',
+    'hi',
+  ],
+  [
+    'chores|laundry|wash clothes|washing clothes|washing machine|housework',
+    'UQtiAKw6zXk',
+    'How to do laundry',
+    'Tide',
+  ],
+  [
+    'chores|shared tasks|share chores|split chores|housework|household chores',
+    't3Oil2AUqIU',
+    'Share household tasks with Fair Play cards',
+    'Hello Sunshine',
+  ],
+  [
+    'vehicle|car care|car maintenance|car checks|pre drive|pre trip|vehicle maintenance|vehicle care',
+    'ePHrKk5rJ9Q',
+    'Five checks before you drive',
+    'Maruti Suzuki Service',
+  ],
+  ['tyre|tyres|tire|tires|tyre safety', 'G1PnAYolJTw', 'Tyre safety', 'Maruti Suzuki Service'],
+  [
+    'commute|fuel cost|fuel costs|mileage|fuel economy|petrol cost|fuel budget',
+    'BXYkMUkDnZ0',
+    'What mileage claims mean',
+    'Maruti Suzuki Service',
+  ],
+  [
+    'fuel efficiency|improve mileage|save petrol|save fuel',
+    '25L_3GYF_8k',
+    'Improving your car’s mileage',
+    'Maruti Suzuki Service',
+  ],
   ['javascript|js', 'DHjqpvDnNGE', 'JavaScript in 100 seconds', 'Fireship'],
   ['javascript|js', 'W6NZfCO5SIk', 'JavaScript for beginners', 'Programming with Mosh'],
   ['javascript|js', 'PkZNo7MFNFg', 'Learn JavaScript · Full course', 'freeCodeCamp.org'],
@@ -27,7 +71,12 @@ const curated = [
   ['c++|cpp', 'z9bZufPHFLU', 'An introduction to C++', 'Apna College', 'hi'],
   ['c programming|c language', 'KJgsSFOSQv0', 'C programming for beginners', 'freeCodeCamp.org'],
   ['c programming|c language', 'irqbmMNs2Bo', 'C programming with examples', 'Apna College', 'hi'],
-  ['data science|statistics|probability', 'xxpc-HPKN28', 'Statistics and data science basics', 'freeCodeCamp.org'],
+  [
+    'data science|statistics|probability',
+    'xxpc-HPKN28',
+    'Statistics and data science basics',
+    'freeCodeCamp.org',
+  ],
   ['mindfulness|stress|meditation', 'inpok4MKVLM', 'Five-minute meditation', 'Goodful'],
   ['revision|study skills|study techniques|exams', 'ukLnPbIffxE', 'How to study for exams', 'Ali Abdaal'],
 
@@ -89,7 +138,90 @@ const curated = [
 // Direct links are reviewed catalogue entries. External providers set fees,
 // enrolment requirements and the languages of their own material.
 const courses = [
-  ['python', 'https://cs50.harvard.edu/python/', 'Introduction to Programming with Python', 'Harvard · CS50P'],
+  [
+    'phone|smartphone|smart phone|phone basics|mobile basics|smartphone basics',
+    'https://beconnected.esafety.gov.au/topic-library/computer-basics-for-beginners/what-is-a-smartphone',
+    'What is a smartphone?',
+    'Be Connected',
+  ],
+  [
+    'phone|android|smartphone|mobile phone|swipe|tap|navigation buttons',
+    'https://support.google.com/android/answer/9079644?hl=en',
+    'Move around your Android phone',
+    'Google Help',
+  ],
+  [
+    'phone|पीडीएफ|फ़ाइल|डाउनलोड|pdf|pdfs|download|downloads|file|files|documents|downloaded pdf|find a pdf|email a pdf|send a pdf|attach a pdf',
+    'https://support.google.com/files/answer/15949407?hl=en',
+    'Find, open and share a downloaded PDF',
+    'Files by Google',
+  ],
+  [
+    'phone|ईमेल|अटैच|email|e mail|gmail|email attachments|attach a pdf|email a pdf|send a pdf|attach|attachment|attachments',
+    'https://support.google.com/mail/answer/6584?hl=en&co=GENIE.Platform%3DAndroid',
+    'Attach a file in Gmail on Android',
+    'Gmail Help',
+  ],
+  [
+    'chores|clean|cleaning|housework|cleaning routine|cleaning supplies|house cleaning|cleaning surfaces|household cleaning',
+    'https://www.cdc.gov/hygiene/about/when-and-how-to-clean-and-disinfect-your-home.html',
+    'When and how to clean your home',
+    'CDC',
+  ],
+  [
+    'chores|laundry|wash clothes|washing clothes|sort laundry|washing machine|washing tips|clothes washing',
+    'https://clevercare.info/eco-washing-tips/',
+    'Sort and wash clothes',
+    'Clevercare',
+  ],
+  [
+    'care label|care labels|laundry symbols|washing symbols|laundry|washing clothes|garment care|fabric care',
+    'https://clevercare.info/care-symbols-index/',
+    'Read the symbols on a clothing label',
+    'Clevercare',
+  ],
+  [
+    'chores|housework|shared tasks|share chores|split chores|divide chores|household chores|share the load',
+    'https://fairplaypolicy.org/the-cards/',
+    'Divide household tasks with Fair Play cards',
+    'Fair Play Policy Institute',
+  ],
+  [
+    'vehicle|vehicle care|vehicle safety|car checks|car care|pre drive|pre trip|tyres|tyre|mirrors|car maintenance',
+    'https://www.gov.uk/check-vehicle-safe#checks-you-should-carry-out',
+    'Checks before driving a car',
+    'GOV.UK · UK guidance',
+  ],
+  [
+    'car service|service schedule|service reminder|servicing|vehicle service|सर्विस',
+    'https://www.marutisuzuki.com/arena/service#how-do-i-know-my-car-needs-servicing',
+    'When is my next service due?',
+    'Maruti Suzuki · India',
+  ],
+  [
+    'vehicle|vehicle care|car care|car maintenance|car service|service estimate|vehicle service|vehicle maintenance|mechanic|garage',
+    'https://consumer.ftc.gov/articles/0211-auto-repair-basics#repair',
+    'Choose a garage and ask for a written estimate',
+    'FTC · US guidance',
+  ],
+  [
+    'commute|commuting|fuel|fuel cost|fuel costs|petrol|diesel|mileage|travel budget|fuel budget|cost per km|transport cost',
+    'https://www.v3cars.com/fuel-cost-calculator',
+    'Calculate daily and monthly fuel costs in ₹',
+    'V3Cars · India',
+  ],
+  [
+    'commute|commuting|vehicle budget|car budget|car costs|ownership cost|ownership costs|cost of ownership|compare cars|running costs|transport budget',
+    'https://www.v3cars.com/cost-of-ownership',
+    'Compare car ownership costs in India',
+    'V3Cars · India',
+  ],
+  [
+    'python',
+    'https://cs50.harvard.edu/python/',
+    'Introduction to Programming with Python',
+    'Harvard · CS50P',
+  ],
   ['python', 'https://www.py4e.com/lessons', 'Python for Everybody', 'PY4E'],
   ['python', 'https://www.kaggle.com/learn/python', 'Python', 'Kaggle Learn'],
   [
@@ -359,6 +491,29 @@ const courses = [
     'Coursera · Yale',
   ],
 ]
+const hindiCourses = {
+  'https://support.google.com/android/answer/9079644?hl=en': [
+    'https://support.google.com/android/answer/9079644?hl=hi',
+    'Android फ़ोन पर ऐप्लिकेशन के बीच कैसे जाएं',
+  ],
+  'https://support.google.com/files/answer/15949407?hl=en': [
+    'https://support.google.com/files/answer/15949407?hl=hi',
+    'डाउनलोड की गई PDF ढूंढें, खोलें और शेयर करें',
+  ],
+  'https://support.google.com/mail/answer/6584?hl=en&co=GENIE.Platform%3DAndroid': [
+    'https://support.google.com/mail/answer/6584?hl=hi&co=GENIE.Platform%3DAndroid',
+    'Android पर Gmail में फ़ाइल अटैच करें',
+  ],
+  'https://clevercare.info/eco-washing-tips/': [
+    'https://clevercare.info/hi/eco-washing-tips/',
+    'कपड़ों को छांटें और धोएं',
+  ],
+  'https://clevercare.info/care-symbols-index/': [
+    'https://clevercare.info/hi/care-symbols-index/',
+    'कपड़ों के लेबल पर दिए चिह्न समझें',
+  ],
+}
+
 // Match complete phrases so "Java" never scores for "JavaScript". A direct
 // learner match outranks a broader term suggested by the model.
 function words(text) {
@@ -366,7 +521,7 @@ function words(text) {
     ' ' +
     text
       .toLowerCase()
-      .replace(/[^a-z0-9+]+/g, ' ')
+      .replace(/[^\p{L}\p{N}\p{M}+]+/gu, ' ')
       .trim() +
     ' '
   )
@@ -390,7 +545,21 @@ export function rank(request, term, title, lang) {
       if (video && request.minutes <= 5 && /full course|hour|90 minutes/i.test(name)) match -= 5
       if (!video && request.minutes <= 5 && /LearnFree|Kaggle|PY4E|Varsity/.test(source)) match += 4
       if (!video && request.level === 1 && /Harvard|MIT/.test(source)) match += 4
-      scored.push({ match, url: video ? 'https://www.youtube.com/watch?v=' + id : id, name, source, language })
+      if (lang === 'hi') {
+        if (video && id === '98X7Rw2_cCo') continue
+        if (!video && hindiCourses[id]) {
+          const [url, name] = hindiCourses[id]
+          scored.push({ match, url, name, source, language: 'hi' })
+          continue
+        }
+      }
+      scored.push({
+        match,
+        url: video ? 'https://www.youtube.com/watch?v=' + id : id,
+        name,
+        source,
+        language,
+      })
     }
     return scored.sort((a, b) => b.match - a.match).slice(0, video ? 3 : 2)
   }

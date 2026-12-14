@@ -2,9 +2,22 @@
 
 [Open the learning app](https://meherpraveen.github.io/DTI-Khan-Acad/) · [Deployment status](https://github.com/meherpraveen/DTI-Khan-Acad/actions/workflows/pages.yml)
 
-A free, independent learning app built with Rust, Yew and WebAssembly. Start with a practical question for new earners in India. How much can I spend today and still cover my bills until payday? The 16 paths contain 48 short lessons and 48 original video explainers. The interface and lessons are available in English, Hindi, Bengali, Telugu, Tamil, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese.
+A free, independent learning app built with Rust, Yew and WebAssembly. Adults in India can ask a question or choose a practical course on technology, finance, household chores or vehicles. The full library includes 20 courses, 60 short lessons, 60 original video explainers and a practice check for every lesson. The interface and lessons are available in English, Hindi, Bengali, Telugu, Tamil, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese.
 
 [Try the payday planner](https://meherpraveen.github.io/DTI-Khan-Acad/#/payday) · [See all lessons](https://meherpraveen.github.io/DTI-Khan-Acad/#/explore) · [Read the target audience, Maslow journey, market analysis and pilot proposal](PRODUCT.md)
+
+## Try the four practical tasks
+
+| Course | Try it in the browser |
+| --- | --- |
+| [Smartphone basics](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/phone) | [Check a job attachment](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab/phone). Open the old CV, then find the version with the latest job. |
+| [Everyday money management](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget) | [Plan my month](https://meherpraveen.github.io/DTI-Khan-Acad/#/payday). Test the impact of a surprise repair. |
+| [Everyday household chores](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/chores) | [Split the chores](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab/chores). Change shifts and find a new schedule that fits. |
+| [Vehicle care](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/vehicle) and [commuting](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/commute) | [Compare weekly travel costs](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab/commute). Add parking to see which option costs less. |
+
+The activities use fictional examples. They work without a profile, keep edits during a language change and discard them on exit. Complete all three checks in a course to print a personal learning record. This is a self-study milestone with no formal credit.
+
+[Read the design decisions, simulated walkthroughs and next field test](docs/DESIGN.md).
 
 ## Try the two-minute salary exercise
 
@@ -18,9 +31,9 @@ The exercise works after the page has loaded even if the connection drops. It ac
 
 1. Browse as a guest or open **Sign in → New here? Create a profile**. Use a test username and a fictional Indian-format mobile number. You can switch the language in the header.
 2. Select **All lessons → Personalise**. Choose interests, a goal, familiarity, preferred format and the time you have. You can change them later. Picking two minutes brings up flashcards or a due review. Five minutes starts a short lesson, ten takes you into a lesson with practice, and twenty or more opens the connected path.
-3. Search for “How do I start budgeting?” and choose **Continue learning**. Try the [budget path](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget), then open the [Practice Lab](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab). The starting ₹46,000 allocation leaves ₹4,000. Set personal expenses to ₹15,000 to see a ₹5,000 shortfall. All figures are examples.
+3. Search for “How do I start budgeting?” and choose **Read more**. Try the [budget path](https://meherpraveen.github.io/DTI-Khan-Acad/#/path/budget), then open the [Practice Lab](https://meherpraveen.github.io/DTI-Khan-Acad/#/lab). The starting ₹46,000 allocation leaves ₹4,000. Set personal expenses to ₹15,000 to see a ₹5,000 shortfall. All figures are examples.
 4. Answer a practice question, leave the lesson and open **My learning**. Correct answers unlock further practice. Quick previews can explain later concepts without granting mastery. The next finance path covers emergency savings, interest and shares.
-5. Search for “How does the stock market work?” on [Explore](https://meherpraveen.github.io/DTI-Khan-Acad/). **Continue learning** expands the short overview with examples, follow-up prompts and lesson links. **Watch videos** jumps directly to the clips, which load independently of the explanation. For topics outside the catalogue, try “What is photosynthesis?” or “Astronomy”.
+5. Search for “How does the stock market work?” on [Explore](https://meherpraveen.github.io/DTI-Khan-Acad/). **Read more** expands the short overview with examples, follow-up prompts and lesson links. **Watch videos** jumps directly to the clips, which load independently of the explanation. For topics outside the catalogue, try “What is photosynthesis?” or “Astronomy”.
 
 The prototype brief informed the time choices, optional onboarding, finance lab and distinction between a quick explanation and an ordered course. Actual adoption, retention and language quality still need evaluation with adult learners.
 
@@ -33,7 +46,7 @@ The design thinking guide describes 17 learner stories. People balanced work and
 | I know the task but don’t know the course name | Search accepts phrases such as “write down what I spend” and “sew a button back on.” More general searches such as “budget” can lead to household or shop lessons. |
 | I have a few minutes and want to know the commitment | The library shows time and cost. Results include the outcome. Learners can filter by topic and time, read or listen, and start without signing in. |
 | I want a useful result today | A worked example leads into a practical task. The first budget lesson includes a live three-entry spending log. Other lessons include an optional notebook. |
-| I might have to stop in the middle | Lesson notes, practice log entries and the current step save as the learner works. The new payday exercise stays temporary. Continue learning opens the most recent unfinished path, including an interrupted practice question. |
+| I might have to stop in the middle | Lesson notes, practice log entries and the current step save as the learner works. The resume card remembers the current flashcard or interrupted practice question, including a wrong choice and hint. A same-day review keeps its place on reload. |
 | I want to know whether I understood | A correct answer to a new scenario unlocks the next step. A missed answer gives a hint and allows another attempt. The three checks together establish path mastery. |
 | I want a habit I can sustain | Set a daily goal of one to three distinct skills. Review up to five previously mastered questions, starting with those least recently practiced. A review can count again on a new day. |
 
@@ -47,11 +60,11 @@ The short video lessons are silent English slides with timed text and a transcri
 
 ### Live search and follow-ups
 
-The public Pages project uses a separate search endpoint at `https://adult-learning-search-dti.rusticcake32.chatgpt.site/ask` for Muse Spark. It accepts POST requests from the Pages origin. For a demo, search for “How do I learn Python?”, open **Continue learning**, and answer the exercise using **Ask or reply**. Try a search for “Stock market” next. The Python context will be cleared. New questions are submitted explicitly. A learner can browse the catalogue without calling OpenRouter.
+The public Pages project uses a separate search endpoint at `https://adult-learning-search-dti.rusticcake32.chatgpt.site/ask` for Muse Spark. It accepts POST requests from the Pages origin. For a demo, search for “How do I learn Python?”, open **Read more**, and answer the exercise using **Ask or reply**. Try a search for “Stock market” next. The Python context will be cleared. New questions are submitted explicitly. A learner can browse the catalogue without calling OpenRouter.
 
 The app keeps up to six exchanges in memory for the current results. A follow-up sends the original question and short excerpts of the last two exchanges, including the exercise. The model receives the language, experience level, available time and a suggested lesson. Profile names, phone fields, notes, account identifiers and progress records are excluded. Questions go to OpenRouter and Meta. Avoid including sensitive details. Third-party services have their own data policies, and AI answers can contain mistakes.
 
-[The recommendation catalogue](static/resources.js) contains 47 YouTube videos and 54 course or study links. Exact topic matches take priority, with language, experience and time used to order resources. Only fixed links and encoded searches are rendered. The model suggests search terms, never destination URLs. When there is no direct match, the learner can search YouTube, Coursera and edX for the topic. A link does not guarantee availability, local-language instruction or free enrolment.
+[The recommendation catalogue](static/resources.js) contains 55 YouTube videos and 67 course or study links, with five alternative Hindi destinations. Exact topic matches take priority, with language, experience and time used to order resources. Only fixed links and encoded searches are rendered. The model suggests search terms, never destination URLs. When there is no direct match, the learner can search YouTube, Coursera and edX for the topic. A link does not guarantee availability, local-language instruction or free enrolment.
 
 The hosted Worker stores the credential as the Sites secret `OPENROUTER_API_KEY`. To rotate it, replace the secret and redeploy the Worker. The deployed code is [worker/assistant.mjs](worker/assistant.mjs), with `ALLOWED_ORIGIN=https://meherpraveen.github.io` and a D1 binding named `DB` using [this table](worker/limits.sql). It limits valid requests to eight per minute per IP (shared when unavailable) and 240 per UTC day across the app, including provider failures. The counter table contains expiring buckets, with the client address hashed per minute. It stores no conversations. These caps reduce accidental use and do not replace a spending limit at OpenRouter.
 
@@ -118,11 +131,12 @@ Node.js 24 runs the proxy contract and browser tests. The suite starts its own H
 npm ci --ignore-scripts
 npx playwright install chromium --only-shell
 npm test
+npm run test:mobile
 ```
 
 On a minimal Linux runner, use `npx playwright install --with-deps chromium --only-shell` to include system dependencies. To use an installed Chromium, skip the browser download and run `CHROMIUM_PATH=/usr/bin/chromium npm test`.
 
-The release test keeps initial page resources below 2 MB on the uncompressed local test server. It checks the payday arithmetic, a real scenario download, invalid input recovery, language changes, privacy on exit and a connection loss. The suite also exercises search, filters, bookmarks, drafts, retries, the full journaling path, recall, keyboard focus, profile changes, the spending log, routing, storage failures and bootstrap recovery. It also checks encrypted profile isolation, language changes, time and format settings, the budget simulator, video resume, model integration and service failure. Model and web requests are stubbed during CI. It checks for horizontal page overflow at 320–1440 pixels with 100% and 200% text, and runs automated axe WCAG 2.1 A and AA checks on key screens. These checks complement manual keyboard, screen-reader and device testing.
+The additional mobile suite checks the usable screen area for course start, flashcards, retry, reload and the next action across 36 combinations of viewport and language. The release test keeps initial page resources below 2 MB on the uncompressed local test server. It checks the payday arithmetic, a real scenario download, invalid input recovery, language changes, privacy on exit and a connection loss. The suite also exercises search, filters, bookmarks, drafts, retries, the full journaling path, recall, keyboard focus, profile changes, the spending log, routing, storage failures and bootstrap recovery. It also checks encrypted profile isolation, language changes, time and format settings, the budget simulator, video resume, model integration and service failure. Model and web requests are stubbed during CI. It checks for horizontal page overflow at 320–1440 pixels with 100% and 200% text, and runs automated axe WCAG 2.1 A and AA checks on key screens. These checks complement manual keyboard, screen-reader and device testing.
 
 ## Storage and privacy
 
@@ -143,6 +157,8 @@ The optional Listen control uses the browser’s speech synthesis engine. Voice 
 | [src/catalog.rs](src/catalog.rs) and [src/lessons.rs](src/lessons.rs) | Topic labels, search vocabulary, lesson content, practice choices and feedback |
 | [src/learner.rs](src/learner.rs) | Mastery, resume order, review scheduling, streaks and data validation |
 | [src/payday.rs](src/payday.rs) and [src/app/payday.rs](src/app/payday.rs) | Rupee parsing, daily limits, reversible expense, recall and local download |
+| [src/app/courses.rs](src/app/courses.rs) | Featured course groups, practice links and printable learning records |
+| [src/app/phone_lab.rs](src/app/phone_lab.rs), [chores_lab.rs](src/app/chores_lab.rs) and [vehicle_lab.rs](src/app/vehicle_lab.rs) | Sample email, shift planner and weekly travel comparison |
 | [src/plan.rs](src/plan.rs) | Personalised ranking and time-based entry points |
 | [static/platform.js](static/platform.js) | Web Crypto, IndexedDB, language loading and external lookups |
 | [static/i18n](static/i18n) | One on-demand message dictionary per Indian language |
@@ -150,7 +166,7 @@ The optional Listen control uses the browser’s speech synthesis engine. Voice 
 | [static](static) | Startup and retry UI, responsive styles, illustrations, icons and fonts |
 | [tests](tests) | Native Rust and headless browser tests |
 
-To add a path, assign it a stable slug, supply a WebP illustration in `static/images/<slug>.webp` and add three lessons with zero-based answer indices. Update each language dictionary, then run `node scripts/films.cjs` with Chromium, Playwright and ffmpeg with libx264 installed to regenerate the clips. Preserve existing slugs and lesson order so saved progress remains meaningful. If upgrading wasm-bindgen, update Cargo.toml, Cargo.lock, the CLI version and its verified release digest in the workflow together.
+To add a path, assign it a stable slug, supply a WebP illustration in `static/images/<slug>.webp` and add three lessons with zero-based answer indices. Update each language dictionary, then run `node scripts/films.cjs` with Chromium, Playwright and ffmpeg with libx264 installed to regenerate the clips. Pass one or more slugs to rebuild only those courses, for example `node scripts/films.cjs phone chores`. Preserve existing slugs and lesson order so saved progress remains meaningful. If upgrading wasm-bindgen, update Cargo.toml, Cargo.lock, the CLI version and its verified release digest in the workflow together.
 
 ## Assets and identity
 

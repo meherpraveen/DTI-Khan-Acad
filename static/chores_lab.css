@@ -1,0 +1,210 @@
+.chores-lab {
+  --chores-pad: clamp(16px, 3vw, 28px);
+  max-width: 760px;
+  padding-block: clamp(10px, 2vw, 24px) 32px;
+  overflow-wrap: anywhere;
+}
+.chores-top,
+.chores-job,
+.chores-choice,
+.chores-job small,
+.chores-meters span,
+.chores-feedback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chores-top {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.chores-lab .back {
+  flex: 1;
+  min-width: 0;
+}
+.chores-lab h1 {
+  margin-block: 10px 8px;
+}
+.chores-intro {
+  margin-bottom: 18px;
+  color: var(--body);
+}
+.chores-board {
+  overflow: hidden;
+}
+.chores-time {
+  padding: 12px var(--chores-pad) 20px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+.chores-time h2 {
+  font-size: 1.12rem;
+}
+.chores-time p,
+.chores-meters span,
+.chores-job small {
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+.chores-switch {
+  font-size: 0.87rem;
+  padding: 8px 14px;
+}
+.chores-switch[aria-pressed='true'],
+.chores-choice[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--green);
+  color: var(--forest);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.chores-meters,
+.chores-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chores-meters {
+  margin-top: 12px;
+  gap: var(--chores-pad);
+  font-variant-numeric: tabular-nums;
+}
+.chores-meters span {
+  font-weight: 650;
+}
+.chores-meters > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.chores-meters progress {
+  margin-top: 6px;
+  height: 9px;
+  background: var(--line);
+}
+.chores-meters progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.chores-meters .chores-over span {
+  color: var(--red);
+}
+.chores-over progress::-webkit-progress-value {
+  background: var(--red);
+}
+.chores-over progress::-moz-progress-bar {
+  background: var(--red);
+}
+.chores-job {
+  margin-inline: var(--chores-pad);
+  padding-block: 14px;
+  gap: 12px;
+  justify-content: space-between;
+}
+.chores-job + .chores-job {
+  border-top: 1px solid var(--line);
+}
+.chores-job small {
+  margin-top: 2px;
+}
+.chores-choice .icon,
+.chores-meters .icon,
+.chores-job small .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.chores-choices {
+  flex: 0 0 min(53%, 18rem);
+  gap: 8px;
+}
+.chores-choice {
+  min-height: 46px;
+  padding: 6px 4px;
+  justify-content: center;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--muted) 75%, var(--paper));
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .chores-choice:hover {
+    border-color: var(--green);
+    background: var(--mint);
+  }
+}
+.chores-feedback {
+  gap: 10px;
+  padding: 15px var(--chores-pad);
+  background: var(--mint);
+  color: var(--forest);
+  font-weight: 650;
+  font-size: 0.94rem;
+}
+.chores-feedback.chores-over {
+  background: var(--honey);
+  color: var(--red);
+}
+.chores-actions {
+  margin-top: 16px;
+}
+@container collection (max-width: 28rem) {
+  .chores-time h2,
+  .chores-job {
+    font-size: 0.93rem;
+  }
+  .chores-job {
+    padding-block: 10px;
+  }
+  .chores-switch {
+    font-size: 0.81rem;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .chores-choices {
+    gap: 6px;
+  }
+  .chores-choice {
+    font-size: 0.86rem;
+    gap: 3px;
+  }
+  .chores-actions {
+    justify-content: center;
+  }
+  .chores-actions .primary {
+    width: 100%;
+  }
+}
+@container collection (max-width: 20rem) {
+  .chores-time h2,
+  .chores-job {
+    font-size: 0.89rem;
+  }
+  .chores-lab .eyebrow .icon {
+    display: none;
+  }
+  .chores-switch {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .chores-switch .icon,
+  .chores-choice .icon {
+    width: 0.875rem;
+  }
+  .chores-meters .chores-top {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  .chores-job {
+    gap: 8px;
+  }
+  .chores-choices {
+    flex-basis: 50%;
+  }
+  .chores-choice {
+    padding-inline: 1px;
+    gap: 2px;
+  }
+}
+@media (max-width: 700px) {
+  .chores-lab :is(button, a) {
+    scroll-margin-bottom: 86px;
+  }
+}

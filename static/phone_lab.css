@@ -1,0 +1,281 @@
+/* The email, Downloads and preview share one practice surface. */
+.phone-lab {
+  max-width: 1020px;
+  padding-block: 20px 48px;
+  overflow-wrap: anywhere;
+}
+.phone-lab-nav,
+.phone-lab-bar,
+.phone-lab-brief small,
+.phone-lab-fields div,
+.phone-lab-files button,
+.phone-lab-attachment,
+.phone-lab-open,
+.phone-lab-feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phone-lab-nav,
+.phone-lab-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 0;
+}
+.phone-lab-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 70px);
+  margin-top: 22px;
+}
+.phone-lab-brief h1 {
+  margin-block: 10px 20px;
+  text-wrap: balance;
+}
+.phone-lab-brief p {
+  font-size: 1.12rem;
+  color: var(--body);
+  line-height: 1.65;
+}
+.phone-lab-brief small {
+  color: var(--muted);
+  font-size: 0.88rem;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 18px;
+}
+.phone-lab-brief small .icon {
+  width: 16px;
+}
+.phone-lab-desk {
+  padding: clamp(20px, 3vw, 42px);
+  background: var(--mint);
+  border-radius: 26px;
+}
+.phone-lab-panel {
+  padding: clamp(18px, 2.4vw, 30px);
+  box-shadow: var(--lift);
+}
+.phone-lab-bar {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  min-height: 50px;
+}
+.phone-lab-bar h2 {
+  font-size: 1.26rem;
+  scroll-margin-top: 60px;
+}
+.phone-lab-fields,
+.phone-lab-fields dd {
+  margin: 0;
+}
+.phone-lab-fields div {
+  border-bottom: 1px solid var(--line);
+  padding-block: 12px;
+}
+.phone-lab-fields dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+  flex: 0 0 25%;
+}
+.phone-lab-fields dd {
+  font-weight: 660;
+}
+.phone-lab-message {
+  margin-block: 22px 28px;
+  color: var(--body);
+}
+.phone-lab-panel .primary {
+  width: 100%;
+  text-align: center;
+}
+.phone-lab-files button,
+.phone-lab-attachment > button:first-child {
+  width: 100%;
+  padding: 16px 8px;
+  text-align: left;
+  border-radius: 12px;
+}
+.phone-lab-files button {
+  margin-top: 6px;
+}
+.phone-lab-files .icon {
+  color: var(--green);
+  margin-left: auto;
+}
+.phone-lab-pdf {
+  display: grid;
+  place-items: end center;
+  width: 37px;
+  height: 44px;
+  flex: none;
+  padding-bottom: 6px;
+  border-radius: 5px;
+  background: linear-gradient(45deg, transparent 75%, var(--line) 75%), var(--honey);
+  clip-path: polygon(0 0, 68% 0, 100% 27%, 100% 100%, 0 100%);
+  color: var(--red);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.phone-lab-filename small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.phone-lab-attachment {
+  gap: 4px;
+  background: var(--soft);
+  border-radius: 14px;
+  padding-right: 6px;
+}
+.phone-lab-attachment > button:first-child {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  padding: 12px;
+}
+.phone-lab-open {
+  grid-column: 2;
+  gap: 3px;
+  color: var(--green);
+  font-size: 0.9rem;
+  font-weight: 740;
+}
+.phone-lab-document {
+  display: grid;
+  justify-items: start;
+  padding: 16px 20px;
+  margin-top: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--green);
+  border-radius: 4px;
+}
+.phone-lab-document strong {
+  font: 620 1.4rem/1.5 var(--serif);
+}
+.phone-lab-document span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-block: 6px;
+}
+.phone-lab-document b {
+  font-weight: 620;
+}
+.phone-lab-document .icon {
+  color: var(--green);
+  width: 30px;
+  height: 30px;
+}
+.phone-lab-feedback {
+  padding: 14px;
+  margin-block: 16px;
+  align-items: flex-start;
+  background: var(--honey);
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+.phone-lab-feedback .icon {
+  color: var(--red);
+  margin-top: 2px;
+}
+.phone-lab-success {
+  background: var(--mint);
+}
+.phone-lab-success :is(.icon, strong) {
+  color: var(--forest);
+}
+@media (hover: hover) {
+  .phone-lab-files button:hover,
+  .phone-lab-attachment button:hover {
+    background: var(--mint);
+  }
+}
+@container collection (max-width: 48rem) {
+  .phone-lab-layout {
+    max-width: 32rem;
+    margin: 10px auto 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .phone-lab-brief h1 {
+    margin-block: 6px 10px;
+    font-size: 2rem;
+  }
+  .phone-lab-brief p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .phone-lab-brief small {
+    margin-top: 10px;
+  }
+  .phone-lab-desk {
+    padding: 0;
+    background: transparent;
+  }
+  .phone-lab-bar {
+    min-height: 40px;
+  }
+  .phone-lab-fields div {
+    padding-block: 9px;
+  }
+  .phone-lab-message {
+    margin-block: 16px;
+  }
+}
+@container collection (max-width: 24rem) {
+  .phone-lab-nav {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .phone-lab-nav :is(.back, .text-link) {
+    font-size: 0.84rem;
+    gap: 5px;
+    text-align: left;
+  }
+  .phone-lab-nav .icon {
+    width: 16px;
+  }
+  .phone-lab-panel {
+    padding: 15px;
+  }
+  .phone-lab-open {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 390px) {
+  .phone-lab.space {
+    padding-top: 8px;
+  }
+  .phone-lab-brief h1 {
+    font-size: 1.68rem;
+  }
+  .phone-lab-layout {
+    gap: 12px;
+  }
+  .phone-lab-fields div {
+    padding-block: 6px;
+  }
+  .phone-lab-message {
+    margin-block: 12px;
+  }
+}
+
+@container collection (max-width: 28rem) {
+  .phone-lab-panel:has(.phone-lab-message) {
+    display: flex;
+    flex-direction: column;
+  }
+  .phone-lab-panel:has(.phone-lab-message) .primary {
+    margin-top: 12px;
+  }
+  .phone-lab-message {
+    order: 1;
+    margin-bottom: 0;
+  }
+}

@@ -49,12 +49,12 @@ pub fn LessonPage(props: &LessonProps) -> Html {
     let back = if practice {
         path.link(step, false)
     } else {
-        "#/".into()
+        format!("#/path/{}", path.slug)
     };
     html! {
         <div class="reading">
           <div class="lesson-toolbar">
-            <a class="back" href={back}>{icon("arrow-left")}{if practice{t("Back to lesson")}else{t("Explore lessons")}}</a>
+            <a class="back" href={back}>{icon("arrow-left")}{if practice{t("Back to lesson")}else{t("Course overview")}}</a>
             <Bookmark {path}/>
           </div>
           <div class="lesson-layout">
@@ -72,7 +72,7 @@ pub fn LessonPage(props: &LessonProps) -> Html {
                 <div class="lesson-formats">
                     <button class="text-link" aria-expanded={watching.to_string()} onclick={change_video}>{icon("circle-play")}{t(if *watching{"Hide video"}else{"Watch"})}</button>
                     <a class="text-link" href={format!("#/quick/{}/{}",path.slug,step+1)}>{icon("layers")}{t("Quick Learn")}</a>
-                    <a class="text-link" href={format!("#/path/{}",path.slug)}>{icon("route")}{t("Deep Dive")}</a>
+                    <a class="text-link" href={path.link(step,true)}>{icon("list-checks")}{t("Practice")}</a>
                 </div>
                 if *watching {<assistant::Player {path} {step}/>}
                 <p class="copy">{t(lesson.explanation)}</p>
@@ -86,7 +86,7 @@ pub fn LessonPage(props: &LessonProps) -> Html {
                   <h2>{icon("lightbulb")}{t("Worked example")}</h2>
                   <p>{t(lesson.example)}</p>
                 </section>
-                if path.slug=="budget"{<experience::LabLink/>}
+                if path.slug=="budget"{<experience::LabLink/>}else{{courses::exercise(path)}}
                 <section class="activity">
                   <h2>{icon("notebook-pen")}{t("Try it yourself")}</h2>
                   <p>{t(lesson.task)}</p>
@@ -143,29 +143,25 @@ fn SpendingLog() -> Html {
         if s.trim().is_empty() {
             Some(0)
         } else {
-            s.trim()
-                .replace(',', ".")
-                .parse::<f64>()
-                .ok()
-                .filter(|n| (0.0..=1e9).contains(n))
-                .map(|n| (n * 100.).round() as i64)
+            crate::payday::expense_paise(s)
         }
     });
     let total: Option<i64> = amounts.into_iter().sum();
+    let display = |paise: i64| format!("{}.{:02}", paise / 100, paise % 100);
     html! {<div class="log">
         <div>
          {for ["Travel","Lunch","Groceries"].into_iter().enumerate().map(|(i,category)|{
             let state=state.clone();
             let oninput=Callback::from(move |e:InputEvent|state.dispatch(Action::Log(i,e.target_unchecked_into::<HtmlInputElement>().value())));
-            html!{<label>{t(category)}<input type="text" maxlength="12" inputmode="decimal" aria-invalid={amounts[i].is_none().to_string()}
+            html!{<label>{t(category)}<input type="text" maxlength="24" inputmode="decimal" aria-invalid={amounts[i].is_none().to_string()}
               value={entries[i].clone()} placeholder="0" {oninput}/></label>}
          })}
         </div>
         <output aria-live="polite">
         if let Some(sum)=total {
-            <span>{format!("{} {:.2}",t("Spent"), sum as f64 / 100.)}</span>
-            <b>{if sum>10000 {format!("{} {:.2}",t("Over budget by"),(sum-10000) as f64 / 100.)}else{format!("{} {:.2}",t("Remaining"),(10000-sum) as f64 / 100.)}}</b>
-        } else {<span class="error">{t("Enter a positive number or zero for each expense.")}</span>}
+            <span>{format!("{} {}", t("Spent"), display(sum))}</span>
+            <b>{if sum>10000 {format!("{} {}", t("Over budget by"), display(sum-10000))}else{format!("{} {}", t("Remaining"), display(10000-sum))}}</b>
+        } else {<span class="error">{t("Use amounts like 20, 20.50 or 1,500.")}</span>}
         </output>
     </div>}
 }
@@ -251,7 +247,33 @@ fn Question(props: &QuestionProps) -> Html {
     let path = props.path;
     let step = props.step;
     let lesson = &path.lessons[step];
-    let choice = use_state(|| None::<usize>);
+    let choice = use_state(|| {
+        state
+            .user
+            .courses
+            .get(path.slug)
+            .filter(|c| !props.repeat && c.mastered == step)
+            .and_then(|c| c.retry)
+    });
+    let feedback = use_node_ref();
+    {
+        let feedback = feedback.clone();
+        // Run after the route's focus reset, including on a restored retry.
+        // Keep the answers above the hint and the next action below a pass.
+        use_effect_with(*choice, move |value| {
+            let timeout = value.map(|index| {
+                gloo_timers::callback::Timeout::new(0, move || {
+                    if let Some(el) = feedback.cast::<HtmlElement>() {
+                        if index == lesson.answer {
+                            let _ = el.focus();
+                        }
+                        el.scroll_into_view_with_bool(index == lesson.answer);
+                    }
+                })
+            });
+            move || drop(timeout)
+        });
+    }
     let passed = *choice == Some(lesson.answer);
     let is_review = props.review.is_some();
     let final_lesson = step + 1 == STEPS;
@@ -267,9 +289,13 @@ fn Question(props: &QuestionProps) -> Html {
             let selected=*choice==Some(index);
             let choice=choice.clone();
             let state=state.clone();
+            let feedback=feedback.clone();
             let onclick=Callback::from(move |_|{
+                if *choice==Some(index) && let Some(el)=feedback.cast::<HtmlElement>() {
+                    el.scroll_into_view_with_bool(false);
+                }
                 choice.set(Some(index));
-                if index==lesson.answer{state.dispatch(Action::Check(path,step,index));}
+                state.dispatch(Action::Check(path,step,index));
             });
             html!{<button class={classes!(selected.then_some(if passed{"right"}else{"wrong"}))} {onclick} disabled={passed} aria-pressed={selected.to_string()}>
                 <span>{["A","B","C"][pos]}</span>
@@ -280,9 +306,9 @@ fn Question(props: &QuestionProps) -> Html {
         </div>
         <div aria-live="polite" aria-atomic="true">
           if choice.is_some(){
-            <div class={classes!("feedback",if passed{"success"}else{"hint"})}>
+            <div tabindex="-1" ref={feedback} class={classes!("feedback",if passed{"success"}else{"hint"})}>
               <h3>{icon(if passed {"circle-check"}else{"lightbulb"})}
-                {if !passed{t("Try another answer")}else if props.repeat{t("Correct!")}else if final_lesson{t("Path mastered!")}else{t("Lesson mastered!")}}</h3>
+                {if !passed{t("Try another answer")}else if props.repeat{t("Correct!")}else if final_lesson{t("Course complete")}else{t("Check passed")}}</h3>
               <p>{t(if passed {lesson.why}else{lesson.hint})}</p>
               if passed && !is_review && !props.repeat && !final_lesson {
                 <p class="unlocked">{format!("{} · {}",t("Unlocked"),t(path.lessons[step+1].title))}</p>
@@ -294,7 +320,10 @@ fn Question(props: &QuestionProps) -> Html {
             <div class="reader-end">
               if let Some(next)=&props.review {<button class="primary" onclick={next}>{t("Continue")}{icon("arrow-right")}</button>}
               else {
-                if final_lesson {<a class="primary" href="#/progress">{t("View progress")}{icon("arrow-right")}</a>}
+                if final_lesson {
+                    <a class="primary" href={format!("#/record/{}",path.slug)}>{icon("award")}{t("View learning record")}</a>
+                    <a class="text-link" href="#/progress">{t("View progress")}</a>
+                }
                 else {<a class="primary" href={path.link(step+1,false)}>{t("Next lesson")}{icon("arrow-right")}</a>}
                 <a class="text-link" href="#/learning">{t("My learning")}</a>
               }
@@ -310,8 +339,9 @@ fn Question(props: &QuestionProps) -> Html {
 pub fn Review() -> Html {
     let state = use_store();
     // Freeze the order until the review ends, even as today's answers update.
-    let deck = use_state(|| state.user.review());
-    let index = use_state(|| 0);
+    let initial = use_state(|| state.user.resume_review(state.day));
+    let deck = &initial.0;
+    let index = use_state(|| initial.1);
     let focus = use_node_ref();
     {
         let focus = focus.clone();
@@ -324,7 +354,11 @@ pub fn Review() -> Html {
     }
     let next = {
         let index = index.clone();
-        Callback::from(move |_| index.set(*index + 1))
+        let cards = deck.clone();
+        Callback::from(move |_| {
+            state.dispatch(Action::ReviewAt(cards.clone(), *index + 1));
+            index.set(*index + 1);
+        })
     };
     html! {
         <div class="review space">

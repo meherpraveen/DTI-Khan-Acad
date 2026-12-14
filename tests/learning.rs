@@ -174,7 +174,15 @@ fn translations_cover_all_lessons_and_keep_answers_distinct() {
             "Find your daily spending limit and see how a surprise bill changes it.",
             "Plan my month",
             "No bank details needed",
-            "Money essentials",
+            "Explore courses",
+            "Start course",
+            "Course content",
+            "Learn by doing",
+            "Resume practice",
+            "View learning record",
+            "Compare weekly travel costs",
+            "Split the chores",
+            "Attach file",
             "All lessons",
             "Payday planner",
             "Money available now",
@@ -269,4 +277,78 @@ fn previews_preserve_numbers_and_stop_at_a_sentence_or_word_boundary() {
     let long = overview(&"long example ".repeat(60));
     assert!(long.chars().count() <= 181);
     assert!(long.ends_with("example…") || long.ends_with("long…"));
+}
+
+#[test]
+fn task_queries_cover_all_four_areas_without_accidental_prefix_matches() {
+    use adult_learning::catalog::task_intent;
+    for (query, slug, step) in [
+        ("How do I use my phone?", "phone", 0),
+        ("Where did I download my bus ticket?", "phone", 1),
+        ("Where is my PDF?", "phone", 1),
+        ("How do I email my CV to a shop?", "phone", 2),
+        ("मोबाइल में फ़ाइल कहाँ है?", "phone", 1),
+        (
+            "How do I check my pending UPI payment on my phone?",
+            "payments",
+            2,
+        ),
+        ("My household budget with roommates", "budget", 0),
+        ("I get paid weekly", "budget", 0),
+        ("पहली तनख्वाह", "budget", 0),
+        ("Budget for school fees", "budget", 1),
+        ("Can I afford a surprise phone repair?", "budget", 2),
+        ("Track a shop's cash", "shop", 0),
+        ("Shop profit", "shop", 1),
+        ("Cash drawer mismatch", "shop", 2),
+        ("Household chores", "chores", 0),
+        ("How can I clean my kitchen?", "chores", 0),
+        ("घर की सफाई कैसे करें?", "chores", 0),
+        ("बर्तन कैसे धोएँ?", "chores", 0),
+        ("Wash the dishes", "chores", 0),
+        ("How should I wash my clothes?", "chores", 1),
+        ("कपड़े कैसे धोएं?", "chores", 1),
+        ("Can I share chores with my roommate?", "chores", 2),
+        ("What should I check before a road trip?", "vehicle", 0),
+        ("Car service", "vehicle", 1),
+        ("सर्विस स्कूटर", "vehicle", 1),
+        ("Flat tyre on a two-wheeler", "vehicle", 2),
+        ("Scooter petrol cost", "commute", 0),
+        ("Compare the bus vs a scooter", "commute", 1),
+        ("How much is my monthly car payment?", "commute", 2),
+    ] {
+        assert_eq!(task_intent(query), Some((slug, step)), "{query}");
+        assert_eq!(search(query), [find(slug).unwrap()], "{query}");
+    }
+    assert_eq!(search("care for indoor plants")[0].slug, "plants");
+    assert_eq!(search("sew a button on my clothes")[0].slug, "sewing");
+}
+
+#[test]
+fn a_saved_retry_and_review_resume_without_awarding_unearned_credit() {
+    let mut user = Learner::default();
+    let phone = find("phone").unwrap();
+    let first = phone.lessons[0].answer;
+    let miss = (first + 1) % 3;
+    assert!(!user.answer(phone, 0, miss, 10));
+    user = Learner::parse(&serde_json::to_string(&user).unwrap()).unwrap();
+    assert_eq!(user.courses["phone"].retry, Some(miss));
+    assert_eq!(user.resume(phone), "#/lesson/phone/1/practice");
+    assert_eq!(user.activity(10), 0);
+    for (index, l) in phone.lessons.iter().enumerate() {
+        assert!(user.answer(phone, index, l.answer, 10));
+        assert_eq!(user.courses["phone"].retry, None);
+    }
+    assert_eq!(user.resume(phone), "#/record/phone");
+    let deck = user.review();
+    user.save_review(11, &deck, 1);
+    user = Learner::parse(&serde_json::to_string(&user).unwrap()).unwrap();
+    assert_eq!(user.resume_review(11), (deck.clone(), 1));
+    assert_eq!(user.resume_review(12).1, 0);
+    user.save_review(11, &deck, deck.len());
+    assert_eq!(user.resume_review(11).1, 0);
+    let stale=Learner::parse(r#"{"flashcard":["phone",99,1],"courses":{"phone":{"retry":80}},"review_session":{"day":11,"items":[["phone",99]],"index":0}}"#).unwrap();
+    assert!(stale.flashcard.is_none());
+    assert_eq!(stale.courses["phone"].retry, None);
+    assert!(stale.resume_review(11).0.is_empty());
 }

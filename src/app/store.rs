@@ -16,6 +16,8 @@ pub enum Action {
     Open(&'static Path, usize, bool),
     Write(Text, usize, String),
     Log(usize, String),
+    ReviewAt(Vec<(&'static Path, usize)>, usize),
+    Flashcard(Text, usize, usize),
     Check(&'static Path, usize, usize),
     SetPreferences(Preferences),
     Locale(String),
@@ -134,6 +136,10 @@ impl Reducible for State {
             }
             Action::Log(i, text) => {
                 user.courses.entry("budget".into()).or_default().expenses[i] = text
+            }
+            Action::ReviewAt(cards, index) => user.save_review(day, &cards, index),
+            Action::Flashcard(slug, step, index) => {
+                user.flashcard = Some((slug.into(), step, index))
             }
             Action::Check(path, step, index) => {
                 user.answer(path, step, index, day);

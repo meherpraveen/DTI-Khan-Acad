@@ -11,6 +11,7 @@ pub fn Today(props: &TodayProps) -> Html {
     let panels = use_panels();
     let user = &state.user;
     let minutes_now = user.prefs.minutes;
+    let pending = user.next().is_some() || user.flashcard.is_some();
     let pick = user.pick();
     let lesson = &pick.lessons[user.count(pick) % STEPS];
     let update = {
@@ -38,7 +39,7 @@ pub fn Today(props: &TodayProps) -> Html {
             <div><b>{icon("clock")}{t("I have")}</b>{account::time_choices(minutes_now,update)}</div>
             <button class="text-link" onclick={Callback::from(move |_|panels.set(Panel::Preferences))}>{icon("sliders-horizontal")}{t(if user.prefs.configured{"Learning preferences"}else{"Personalise"})}</button>
         </div>}
-        if user.prefs.configured {
+        if user.prefs.configured && !pending {
             <section class="recommend panel">
                 <img src={pick.image()} alt=""/>
                 <div><span class="eyebrow">{icon("sparkles")}if !name.is_empty() {{format!("{name} · ")}}{t(if due{"Ready for recall"}else{reason(user,pick)})}</span>
@@ -63,35 +64,47 @@ pub fn Overview(props: &OverviewProps) -> Html {
     let path = props.path;
     let done = state.user.count(path);
     let step = done % STEPS;
-    let l = &path.lessons[step];
-    let total = path.lessons.iter().map(|l| l.minutes).sum::<u8>();
+    let complete = done == STEPS;
+    let started = state.user.courses.contains_key(path.slug);
+    let primary = if complete {
+        "View learning record"
+    } else if state.user.practicing(path) {
+        "Resume practice"
+    } else if started {
+        "Continue"
+    } else {
+        "Start course"
+    };
     let finance = path.slug == "budget";
     html! {<div class="wrap space path-overview">
-        <a class="back" href="#/">{icon("arrow-left")}{t("Explore lessons")}</a>
+        <div class="row"><a class="back" href="#/">{icon("arrow-left")}{t("Explore courses")}</a><Bookmark {path}/></div>
         <div class="overview-head panel">
             <div>
-                <span class="eyebrow">{t(TOPICS[path.topic].0)}{" · "}{minutes(total)}{" · "}{t("Free")}</span>
+                <span class="eyebrow">{icon(TOPICS[path.topic].1)}{t(TOPICS[path.topic].0)}{" · "}{t("Free course")}</span>
                 <h1>{t(path.name)}</h1>
-                <p>{t(l.outcome)}</p>
+                <p>{courses::summary(path)}</p>
+                <div class="meta"><span>{icon("book-open")}{plural(STEPS,"lesson")}</span><i/><span>{icon("clock")}{courses::duration(path)}</span></div>
                 <div class="actions">
-                    <a class="primary" href={format!("#/quick/{}/{}",path.slug,step+1)}>{icon("layers")}{t("Quick Learn")}</a>
-                    <a class="secondary" href={state.user.resume(path)}>{icon("route")}{t("Deep Dive")}</a>
+                    <a class="primary" href={state.user.resume(path)}>{t(primary)}{icon(if complete{"award"}else{"arrow-right"})}</a>
+                    <a class="text-link" href={format!("#/quick/{}/{}",path.slug,step+1)}>{icon("layers")}{t("Quick Learn")}</a>
                 </div>
             </div>
             <img src={path.image()} alt=""/>
         </div>
-        <h2>{t("Learning path")}</h2>
+        <div class="row syllabus"><h2>{t("Course content")}</h2><span>{mastered(done)}</span></div>
+        <progress max={STEPS.to_string()} value={done.to_string()} aria-label={t("Course progress")}/>
         <div class="panel path-list">
         {for path.lessons.iter().enumerate().map(|(i,lesson)|{
             let inner=html!{<>
                 <span class={classes!("number",(i<done).then_some("passed"))}>{if i<done{icon("check")}else if i>done{icon("lock")}else{html!{i+1}}}</span>
-                <div><h3>{t(lesson.title)}</h3><span>{t(lesson.outcome)}</span></div>
+                <div><h3>{t(lesson.title)}</h3><span>{t(lesson.outcome)}</span>if i>done {<small>{icon("lock")}{t("Locked")}</small>}else if i<done {<small>{t("Mastered")}</small>}</div>
                 <b>{minutes(lesson.minutes)}</b>
             </>};
-            if i<=done{html!{<a class="path-line" href={path.link(i,false)}>{inner}{icon("chevron-right")}</a>}}
+            if i<=done{html!{<a class="path-line" href={if i==done{state.user.resume(path)}else{path.link(i,false)}}>{inner}{icon("chevron-right")}</a>}}
             else{html!{<div class="path-line disabled">{inner}</div>}}
         })}
         </div>
+        {courses::exercise(path)}
         if finance {<LabLink/><a class="text-link" href="#/path/investing">{t("Saving, debt and investing")}{icon("arrow-right")}</a>}
         <assistant::Videos {path} first={step}/>
     </div>}
@@ -108,22 +121,37 @@ pub fn Quick(props: &QuickProps) -> Html {
     let state = use_store();
     let (path, step) = (props.path, props.step);
     let l = &path.lessons[step];
-    let stage = use_state(|| 0usize);
+    let stage = use_state(|| {
+        state
+            .user
+            .flashcard
+            .as_ref()
+            .filter(|(slug, n, _)| slug == path.slug && *n == step)
+            .map_or(0, |(_, _, stage)| *stage)
+    });
     let locked = step > state.user.count(path);
-    let next = {
+    let card = use_node_ref();
+    let change = |n: usize| {
         let stage = stage.clone();
-        Callback::from(move |_| stage.set((*stage + 1) % 3))
-    };
-    let back = {
-        let stage = stage.clone();
-        Callback::from(move |_| stage.set(stage.saturating_sub(1)))
-    };
-    {
         let state = state.clone();
-        use_effect_with((), move |_| {
-            if !locked && !state.user.courses.contains_key(path.slug) {
-                state.dispatch(Action::Open(path, step, false));
+        Callback::from(move |_| {
+            state.dispatch(Action::Flashcard(path.slug, step, n));
+            stage.set(n);
+        })
+    };
+    let back = change(stage.saturating_sub(1));
+    let next = change((*stage + 1) % 3);
+    {
+        let card = card.clone();
+        let ready = use_mut_ref(|| false);
+        use_effect_with(*stage, move |_| {
+            if *ready.borrow()
+                && let Some(el) = card.cast::<HtmlElement>()
+            {
+                let _ = el.focus();
+                el.scroll_into_view_with_bool(true);
             }
+            *ready.borrow_mut() = true;
         });
     }
     html! {<div class="review space quick">
@@ -131,14 +159,14 @@ pub fn Quick(props: &QuickProps) -> Html {
         <div class="panel reader">
             <div class="kicker"><span class="eyebrow">{icon("layers")}{t("Quick Learn")}</span><i/>{minutes(2)}</div>
             <h1>{t(l.title)}</h1>
-            <div class="quick-card" aria-live="polite">
-                <span class="eyebrow">{format!("{} / 3",*stage+1)}{" · "}{t(["Key idea","Worked example","Quick recall"][*stage])}</span>
-                <p>{t([l.explanation,l.example,l.question][*stage])}</p>
+            <div class="quick-card" aria-live="polite" ref={card} tabindex="-1">
+                <span class="eyebrow">{format!("{} / 3",*stage+1)}{" · "}{t(["Key idea","Worked example",if locked{"Try it yourself"}else{"Quick recall"}][*stage])}</span>
+                <p>{t([l.explanation,l.example,if locked{l.task}else{l.question}][*stage])}</p>
             </div>
             <div class="reader-end">
                 if *stage>0 {<button class="back" onclick={back}>{icon("arrow-left")}{t("Back")}</button>}
                 if *stage<2 {<button class="primary" onclick={next}>{t("Next card")}{icon("arrow-right")}</button>}
-                else if locked {<p>{t(l.why)}</p>}
+                else if locked {<a class="primary" href={state.user.resume(path)}>{t(if state.user.count(path)==0{"Start course"}else{"Go to next lesson"})}{icon("arrow-right")}</a>}
                 else {<a class="primary" href={path.link(step,true)}>{t("Check your answer")}{icon("arrow-right")}</a>}
             </div>
             <a class="text-link" href={if locked{format!("#/path/{}",path.slug)}else{path.link(step,false)}}>{icon("book-open")}{t("Deep Dive")}</a>
@@ -175,12 +203,10 @@ pub fn Lab() -> Html {
         .clone()
         .unwrap_or_else(|| [15000, 8000, 4000, 6000, 10000, 3000].map(|n| n.to_string()));
     let amounts = values.each_ref().map(|s| {
-        if s.is_empty() {
+        if s.trim().is_empty() {
             Some(0)
         } else {
-            s.parse::<i64>()
-                .ok()
-                .filter(|n| (0..=9_999_999).contains(n))
+            crate::payday::amount(s).filter(|&n| n <= 9_999_999)
         }
     });
     let total: Option<i64> = amounts.into_iter().sum();
@@ -207,7 +233,7 @@ pub fn Lab() -> Html {
                         next[i]=e.target_unchecked_into::<HtmlInputElement>().value();
                         state.dispatch(Action::Allocate(Some(next)))
                     });
-                    html!{<label><span>{t(c)}</span><span class="amount">{"₹"}<input type="text" aria-label={t(c)} inputmode="numeric" maxlength="7" aria-invalid={amounts[i].is_none().to_string()} {oninput} value={values[i].clone()}/></span></label>}
+                    html!{<label><span>{t(c)}</span><span class="amount">{"₹"}<input type="text" aria-label={t(c)} inputmode="numeric" maxlength="24" aria-invalid={amounts[i].is_none().to_string()} {oninput} value={values[i].clone()}/></span></label>}
                 })}</div>
                 <div class="balance" aria-live="polite" aria-atomic="true">
                 if let Some(total)=total {

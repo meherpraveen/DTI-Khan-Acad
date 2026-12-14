@@ -35,6 +35,7 @@ async function run() {
     const page = await newPage()
     const button = (name) => page.getByRole('button', { name, exact: true })
     const link = (name) => page.getByRole('link', { name, exact: true })
+    const activity = (name) => page.getByRole('link', { name })
     const wait = (selector) => page.locator(selector).first().waitFor()
     const cards = page.locator('article.card')
     async function audit(screen) {
@@ -72,20 +73,99 @@ async function run() {
       'Stock market',
     ])
     // Keep the heading outside the input and the shortcuts below it, as in ebf43cf.
-    const banner = [title, subtitle, mainSearch, popular, link('Plan my month')]
+    const banner = [title, subtitle, mainSearch, popular, activity('Plan my month')]
     let bottom = 0
     for (const part of banner) {
       const box = await part.boundingBox()
       assert.ok(box && box.y >= bottom, 'Homepage elements should be visible and vertically ordered')
       bottom = box.y + box.height
     }
-    await audit('Homepage search and salary planner')
+    await audit('Homepage with four courses')
+    assert.deepEqual(await cards.locator('.card-link').evaluateAll((nodes) => nodes.map((n) => n.hash)), [
+      '#/path/phone',
+      '#/path/budget',
+      '#/path/chores',
+      '#/path/vehicle',
+    ])
+    for (const [area, slug, url] of [
+      ['Tech awareness', 'phone', 'lab/phone'],
+      ['Finance & budgeting', 'budget', 'payday'],
+      ['Household chores', 'chores', 'lab/chores'],
+      ['Vehicles', 'vehicle', 'lab/commute'],
+    ]) {
+      await button(area).click()
+      assert.equal(await cards.first().locator('.card-link').getAttribute('href'), '#/path/' + slug)
+      assert.equal(await page.locator('.workshop').getAttribute('href'), '#/' + url)
+    }
+    await button('Featured').click()
+    await activity('Attach a PDF to an email').click()
+    await button('Attach file').click()
+    await page.getByText('CV_April.pdf', { exact: true }).click()
+    await page.locator('.phone-lab-open').click()
+    await button('Choose another file').click()
+    await page.getByText('CV_May.pdf', { exact: true }).click()
+    await page.locator('.phone-lab-open').click()
+    await link('Continue learning').waitFor()
+    await audit('Verified attachment')
+    await link('Explore').click()
+    await activity('Split the chores').click()
+    for (const item of ['Dev · Wash the dishes', 'Noor · Fold the laundry', 'Noor · Sweep the floor'])
+      await button(item).click()
+    await wait('.chores-feedback:not(.chores-over)')
+    assert.match(await page.locator('.chores-feedback').innerText(), /All three chores fit/)
+    await button('Try a shift change').click()
+    // Keep work on screen while changing languages, including a deliberately overbooked shift.
+    for (const language of ['hi', 'en']) {
+      await page.locator('.language-button').click()
+      await page.locator('.languages b[lang="' + language + '"]').click()
+      await page.locator('.chores-lab[lang="' + language + '"]').waitFor()
+      assert.equal(await page.locator('.chores-choice[aria-pressed=true]').count(), 3)
+      assert.equal(await page.locator('.chores-switch').getAttribute('aria-pressed'), 'true')
+    }
+    await wait('.chores-feedback.chores-over')
+    await button('Noor · Wash the dishes').click()
+    await button('Dev · Fold the laundry').click()
+    assert.match(await page.locator('.chores-feedback').innerText(), /All three chores fit/)
+    await link('Explore').click()
+    await activity('Compare weekly travel costs').click()
+    assert.match(await page.locator('.ride-result').innerText(), /The scooter costs less/)
+    await page.locator('.ride-parking').click()
+    assert.match(await page.locator('.ride-result').innerText(), /The bus costs less/)
+    await page.locator('.ride-parking').click()
+    await page.getByLabel('Return bus fare').fill('४०')
+    assert.match(await page.locator('.ride-result').innerText(), /Both cost the same/)
+    await link('Explore').click()
+    for (const [term, url] of [
+      ['car service', 'quick/vehicle/2'],
+      ['phone basics', 'lesson/phone/1'],
+      ['attach my CV', 'quick/phone/3'],
+      ['घर की सफाई कैसे करें?', 'lesson/chores/1'],
+      ['how to check shop profit', 'quick/shop/2'],
+    ]) {
+      await mainSearch.fill(term)
+      await mainSearch.press('Enter')
+      await wait('.start-result')
+      assert.equal(await page.locator('.start-result').getAttribute('href'), '#/' + url)
+      await button('Clear search').click()
+    }
+    await page.locator('a[href="#/path/phone"]').click()
+    await link('Start course').waitFor()
+    assert.equal(await page.locator('.path-line.disabled small').count(), 2)
+    await link('Quick Learn').click()
+    await button('Next card').click()
+    await link('Explore').click()
+    await page.reload()
+    await page.locator('.resume').click()
+    assert.ok(page.url().endsWith('#/quick/phone/1'))
+    assert.match(await page.locator('.quick-card').innerText(), /2 \/ 3/)
+    await link('Explore').click()
+    console.log('Course areas, hands-on practice, precise search and flashcard resume passed')
     await popular.getByRole('button', { name: 'Journaling' }).click()
     await wait('.answer-text')
     assert.equal(await mainSearch.inputValue(), 'Journaling')
     await button('Clear search').click()
     await title.waitFor()
-    await link('Plan my month').click()
+    await activity('Plan my month').click()
     await page.getByText('Remaining ₹6,000').waitFor()
     const daily = page.locator('.plan-amount')
     const repair = page.locator('.repair')
@@ -94,6 +174,9 @@ async function run() {
     await button('Yes').click()
     await wait('.plan-feedback strong')
     assert.match(await page.locator('.plan-feedback').innerText(), /Correct!/)
+    const recall = page.locator('.plan-feedback')
+    assert.match(await recall.innerText(), /Before spending · Remaining ₹6,000/)
+    assert.match(await recall.innerText(), /After spending · Remaining ₹1,500/)
     await repair.click()
     assert.equal(await daily.innerText(), '₹100')
     assert.equal(await page.locator('.plan-feedback strong').count(), 0)
@@ -101,6 +184,8 @@ async function run() {
     assert.match(await page.locator('.plan-feedback').innerText(), /Try another answer/)
     await button('No').click()
     assert.match(await page.locator('.plan-feedback').innerText(), /Correct!/)
+    assert.match(await recall.innerText(), /Before spending · Remaining ₹3,000/)
+    assert.match(await recall.innerText(), /After spending · Shortfall ₹1,500/)
     await audit('After a surprise bill')
     assert.equal(await page.locator('.plan-next').getAttribute('href'), '#/path/investing')
     const cash = page.getByLabel('Money available now')
@@ -108,6 +193,9 @@ async function run() {
     await page.getByText('Shortfall ₹1,877').waitFor()
     assert.equal(await daily.innerText(), '₹0')
     assert.equal(await page.locator('.plan-next').getAttribute('href'), '#/path/budget')
+    await button('No').click()
+    assert.match(await recall.innerText(), /Before spending · Shortfall ₹1,877/)
+    assert.match(await recall.innerText(), /After spending · Shortfall ₹6,377/)
     const [download] = await Promise.all([page.waitForEvent('download'), link('Download plan').click()])
     assert.equal(download.suggestedFilename(), 'payday.txt')
     const plan = require('node:fs').readFileSync(await download.path(), 'utf8')
@@ -135,8 +223,8 @@ async function run() {
     await button('Yes').click()
     assert.match(await page.locator('.plan-feedback').innerText(), /Correct!/)
     await page.context().setOffline(false)
-    await link('Money essentials').click()
-    await link('Plan my month').click()
+    await link('Explore courses').click()
+    await activity('Plan my month').click()
     assert.equal(await cash.inputValue(), '30000')
     assert.ok(
       await page.evaluate(
@@ -147,7 +235,7 @@ async function run() {
     const field = page.getByRole('searchbox')
     await field.click()
     await page.keyboard.type('salary')
-    assert.equal(await page.locator('.payday-hero').count(), 0)
+    assert.equal(await page.locator('.course-filters').count(), 0)
     assert.equal(await field.inputValue(), 'salary')
     assert.match(await cards.first().innerText(), /simple budget/)
     await field.press('Enter')
@@ -157,13 +245,13 @@ async function run() {
     assert.ok(await mainSearch.evaluate((el) => el === document.activeElement))
     await link('All lessons').click()
     await wait('.time-choices')
-    assert.equal(await cards.count(), 16)
+    assert.equal(await cards.count(), 20)
     await audit('Explore')
     await button('Money').click()
     assert.equal(await cards.count(), 3)
     await button('All topics').click()
     await page.getByLabel('Lesson duration').selectOption('2')
-    assert.equal(await cards.count(), 1)
+    assert.equal(await cards.count(), 4)
     assert.match(await cards.first().innerText(), /mindful reset/)
     const input = page.getByRole('searchbox')
     await input.fill('unmatched topic')
@@ -195,6 +283,8 @@ async function run() {
     await page.locator('.resume').click()
     await wait('.options')
     assert.ok(page.url().endsWith('#/lesson/journal/1/practice'))
+    await wait('.feedback.hint')
+    assert.equal(await page.locator('.wrong').count(), 1)
     await audit('Practice')
     await page.getByText('I walked home slowly.', { exact: false }).click()
     await wait('.feedback.success')
@@ -207,6 +297,16 @@ async function run() {
     await wait('.feedback.success')
     await link('View progress').click()
     await page.getByText('1 path mastered').waitFor()
+    await page.locator('a[href="#/record/journal"]').click()
+    await wait('.record-paper')
+    assert.equal(await page.locator('.record-paper li').count(), 3)
+    await audit('Learning record')
+    await page.emulateMedia({ media: 'print' })
+    assert.ok(await page.locator('.record-paper').isVisible())
+    assert.ok(await page.locator('.learning-record .actions').isHidden())
+    await page.emulateMedia({ media: 'screen' })
+    await page.locator('.learning-record .back').click()
+    await wait('.stats')
     await audit('Progress')
     await button('Edit goal').click()
     await wait('dialog[open]')
@@ -226,6 +326,17 @@ async function run() {
     for (const text of ['I walked home slowly.', 'What sound did I hear', 'Write one line after brushing']) {
       await page.getByText(text, { exact: false }).click()
       await button('Continue').click()
+      if (text.startsWith('I walked')) {
+        await page
+          .getByText(/2 \/ 3/)
+          .first()
+          .waitFor()
+        await page.reload()
+        await page
+          .getByText(/2 \/ 3/)
+          .first()
+          .waitFor()
+      }
     }
     await page.getByText('Review complete!').waitFor()
     await link('View progress').click()
@@ -248,6 +359,17 @@ async function run() {
     await page.reload()
     await page.getByText('Remaining 33.00').waitFor()
     await audit('Mobile reader')
+    const travel = page.getByLabel('Travel', { exact: true })
+    await travel.fill('1,500')
+    await page.getByText('Spent 1547.00', { exact: true }).waitFor()
+    await page.getByText('Over budget by 1447.00', { exact: true }).waitFor()
+    await travel.fill('₹ २५.०५')
+    await page.getByText('Remaining 27.95', { exact: true }).waitFor()
+    for (const invalid of ['1e2', '1.005', '12,34']) {
+      await travel.fill(invalid)
+      await wait('.log .error')
+      assert.equal(await travel.getAttribute('aria-invalid'), 'true')
+    }
     await page.getByLabel('Travel', { exact: true }).fill('-4')
     await wait('.error')
     await link('Explore').click()
@@ -258,6 +380,11 @@ async function run() {
       '',
       'learning',
       'payday',
+      'path/vehicle',
+      'lab/phone',
+      'lab/commute',
+      'lab/chores',
+      'record/journal',
       'progress',
       'lesson/budget/1',
       'lesson/budget/1/practice',
@@ -270,6 +397,11 @@ async function run() {
           '': '.hero',
           learning: '.tabs',
           payday: '.plan-output',
+          'path/vehicle': '.overview-head',
+          'lab/phone': '.phone-lab',
+          'lab/commute': '.ride-page',
+          'lab/chores': '.chores-lab',
+          'record/journal': '.record-paper',
           progress: '.stats',
           'lesson/budget/1': '.log',
           'lesson/budget/1/practice': '.options',
@@ -305,7 +437,7 @@ async function run() {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.setViewportSize({ width: 390, height: 840 })
     await page.goto(base)
-    await wait('.payday-hero')
+    await wait('.course-filters')
     await page.locator('.sign-in').click()
     await audit('Sign in')
     const signIn = async (fresh = false, number = '9999999999') => {
@@ -345,6 +477,14 @@ async function run() {
     await page.locator('.video-caption').getByText('You have 100', { exact: false }).waitFor()
     await page.locator('.lab-link').click()
     await page.getByText('Remaining ₹4,000').waitFor()
+    const housing = page.getByLabel('Housing and utilities', { exact: true })
+    await housing.fill('१,००,०००')
+    await page.getByText('Shortfall ₹81,000').waitFor()
+    await housing.fill('१५,०००.५०')
+    await wait('.balance .error')
+    assert.equal(await housing.getAttribute('aria-invalid'), 'true')
+    await housing.fill('15,000')
+    await page.getByText('Remaining ₹4,000').waitFor()
     await page.getByLabel('Personal expenses', { exact: true }).fill('15000')
     await page.getByText('Shortfall ₹5,000').waitFor()
     await audit('Budget shortfall')
@@ -380,13 +520,13 @@ async function run() {
     await page.locator('.answer-text').getByText('A share is', { exact: false }).waitFor()
     await wait('.external-list')
     assert.equal(await page.locator('.clips button').count(), 3)
-    assert.equal(await button('Continue learning').getAttribute('aria-expanded'), 'false')
+    assert.equal(await button('Read more').getAttribute('aria-expanded'), 'false')
     assert.ok((await page.locator('.answer-text').innerText()).length <= 181)
     await button('Watch videos').click()
     assert.equal(await page.evaluate(() => document.activeElement.id), 'video-results')
-    assert.equal(await button('Continue learning').getAttribute('aria-expanded'), 'false')
+    assert.equal(await button('Read more').getAttribute('aria-expanded'), 'false')
     await audit('Inline search overview')
-    await button('Continue learning').click()
+    await button('Read more').click()
     await link('Quick Learn').waitFor()
     await link('Deep Dive').waitFor()
     await button('Show an example').click()
@@ -398,7 +538,7 @@ async function run() {
     await input.press('Enter')
     await page.locator('.answer-text').getByText('Ten shares', { exact: false }).waitFor()
     await button('Show less').click()
-    await button('Continue learning').waitFor()
+    await button('Read more').waitFor()
     await page.locator('.clips button').first().click()
     await wait('video')
     await audit('Answer with video')
@@ -469,7 +609,7 @@ async function run() {
         await page.reload()
         await page.locator('html[lang="hi-IN"]').waitFor()
       }
-      await page.locator('.payday-start a').click()
+      await page.locator('.workshop[href="#/payday"]').click()
       await wait('.plan-amount')
       await page.locator('.repair').click()
       assert.equal(await page.locator('.plan-amount').innerText(), '₹100')
@@ -556,7 +696,7 @@ async function run() {
     ])
     assert.equal(await connected.locator('.clips button').count(), 3)
     assert.equal(await connected.getByText('An example exercise').count(), 0)
-    await connected.getByRole('button', { name: 'Continue learning', exact: true }).click()
+    await connected.getByRole('button', { name: 'Read more', exact: true }).click()
     await connected.getByText('An example exercise').waitFor()
     await connected.getByRole('button', { name: 'Give me a task' }).click()
     await connected.getByText('Follow-up exercise').waitFor()

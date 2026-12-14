@@ -1,4 +1,8 @@
-# First salary to next payday
+# Everyday independence for new earners
+
+The [final prototype and walkthroughs](docs/DESIGN.md) expand the original salary pilot to four common first-month responsibilities. The question on the home screen now leads to smartphone skills, budgeting, chores and vehicles. The private payday exercise remains the first proposed partner pilot. The market evidence below supports testing that entry point. Demand for the other areas still needs direct validation.
+
+## First salary to next payday
 
 [Open the planner](https://meherpraveen.github.io/DTI-Khan-Acad/#/payday) · Product decision, 12 December 2026
 

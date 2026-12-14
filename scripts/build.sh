@@ -18,7 +18,7 @@ fi
 cargo build --locked --target "$target" "${args[@]}"
 mkdir -p dist
 cp -R static/. dist/
-cat static/style.css static/payday.css >dist/style.css
+cat static/style.css static/payday.css static/courses.css static/phone_lab.css static/chores_lab.css static/vehicle_lab.css >dist/style.css
 cp LICENSE dist/LICENSE.txt
 wasm-bindgen "${CARGO_TARGET_DIR:-target}/$target/$mode/adult_learning.wasm" \
   --target web --no-typescript --remove-name-section --remove-producers-section --out-dir dist --out-name app

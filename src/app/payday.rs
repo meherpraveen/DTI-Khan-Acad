@@ -12,12 +12,8 @@ const LIMIT: Text = "Daily spending limit";
 const NOTICE: Text = "Educational example only. This is not personal financial advice.";
 const PRIVACY: Text = "Edit the example. Your numbers are cleared when you leave this page.";
 
-fn balance(plan: Plan) -> Text {
-    if plan.left() < 0 {
-        "Shortfall"
-    } else {
-        "Remaining"
-    }
+fn balance(left: i64) -> Text {
+    if left < 0 { "Shortfall" } else { "Remaining" }
 }
 
 fn snapshot(plan: Plan) -> String {
@@ -33,7 +29,11 @@ fn snapshot(plan: Plan) -> String {
     if plan.repair > 0 {
         lines.push(format!("{}  {}", t(REPAIR), rupees(plan.repair)));
     }
-    lines.push(format!("{}  {}", t(balance(plan)), rupees(plan.left())));
+    lines.push(format!(
+        "{}  {}",
+        t(balance(plan.left())),
+        rupees(plan.left())
+    ));
     lines.push(format!("{}  {}", t(LIMIT), rupees(plan.daily())));
     lines.extend([String::new(), t(NOTICE)]);
     format!(
@@ -120,7 +120,7 @@ pub fn Planner(props: &PlannerProps) -> Html {
                   <strong class="plan-amount">{rupees(p.daily())}</strong>
                 </div>
                 <div class="balance-line">
-                  <b>{t(balance(p))}{" "}{rupees(p.left())}</b>
+                  <b>{t(balance(p.left()))}{" "}{rupees(p.left())}</b>
                   if !*surprise {<span>{t("Days until payday")}{" · "}{p.days}</span>}
                   else {<span>{t(REPAIR)}{" −"}{rupees(BILL)}</span>}
                 </div>
@@ -159,7 +159,9 @@ pub fn Planner(props: &PlannerProps) -> Html {
               <div role="status" class="plan-feedback">
                 if let Some(answer)=*answered {
                   <strong>{t(if p.fits()==answer{"Correct!"}else{"Try another answer"})}</strong>
-                  {format!(" {} × {} = {}. {} {}",rupees(DAILY_PURCHASE),p.days,rupees(DAILY_PURCHASE*p.days),t(balance(p)),rupees(p.left()))}
+                  {format!(" {} × {} = {}.",rupees(DAILY_PURCHASE),p.days,rupees(p.purchase_cost()))}
+                  <div>{format!("{} · {} {}",t("Before spending"),t(balance(p.left())),rupees(p.left()))}</div>
+                  <div>{format!("{} · {} {}",t("After spending"),t(balance(p.after_purchase())),rupees(p.after_purchase()))}</div>
                 }
               </div>
             </section>

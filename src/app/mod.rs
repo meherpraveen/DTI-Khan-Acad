@@ -4,8 +4,12 @@ use bridge::*;
 mod account;
 use account::{Languages, Panel, Panels, Personalize, SignIn, use_panels};
 mod assistant;
+mod chores_lab;
+mod courses;
 mod experience;
 mod payday;
+mod phone_lab;
+mod vehicle_lab;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
 use web_sys::{
@@ -67,6 +71,10 @@ fn heading(raw: &str) -> Text {
         ["progress"] => "Progress",
         ["review"] => "Quick review",
         ["path", id] | ["quick", id, ..] => find(id).map_or("Explore", |p| p.name),
+        ["record", _] => "Learning record",
+        ["lab", "phone"] => "Attach a PDF to an email",
+        ["lab", "chores"] => "Split the chores",
+        ["lab", "commute"] => "Compare weekly travel costs",
         ["lab"] => "Practice Lab",
         ["payday"] => "Payday planner",
         ["lesson", id, step, ..] => find(id)
@@ -143,6 +151,12 @@ pub fn App() -> Html {
         ["path", slug] => {
             find(slug).map_or_else(missing, |path| html! {<experience::Overview {path}/>})
         }
+        ["record", slug] => {
+            find(slug).map_or_else(missing, |path| html! {<courses::Record {path}/>})
+        }
+        ["lab", "phone"] => html! {<phone_lab::PhoneLab/>},
+        ["lab", "chores"] => html! {<chores_lab::ChoresLab/>},
+        ["lab", "commute"] => html! {<vehicle_lab::VehicleLab/>},
         ["lab"] => html! {<experience::Lab/>},
         ["quick", slug, number] => match (find(slug), number.parse::<usize>()) {
             (Some(path), Ok(n @ 1..=STEPS)) => {
@@ -173,8 +187,8 @@ pub fn App() -> Html {
     };
     // Language changes should translate the current scenario in place. A
     // profile change still discards the private inputs on a shared phone.
-    let view_key = if r[0] == "payday" {
-        format!("payday-{}", signed())
+    let view_key = if matches!(r.as_slice(), ["payday"] | ["lab", _]) {
+        format!("{}-{}", *current, signed())
     } else {
         format!("{}-{}", locale(), signed())
     };

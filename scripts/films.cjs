@@ -1,4 +1,4 @@
-// Rebuild the 48 silent, captioned mini-lessons. Only needed after changing
+// Rebuild the silent, captioned mini-lessons. Only needed after changing
 // the lesson copy. Requires ffmpeg (libx264), Playwright and the Rust host.
 const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
@@ -7,6 +7,7 @@ const { tmpdir } = require('node:os')
 const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const paths = JSON.parse(execFileSync('cargo', ['run', '--quiet', '--locked', '--example', 'catalog']))
+const selected = new Set(process.argv.slice(2))
 const tmp = mkdtempSync(path.join(tmpdir(), 'learning-film-'))
 const out = path.resolve('static/watch')
 mkdirSync(out, { recursive: true })
@@ -30,13 +31,14 @@ async function render() {
     </style><main><header><img src="mark.svg" alt="">Khan Academy for Adults<b></b></header>
     <article><section><h1></h1><p></p></section><img alt=""></article><footer></footer></main>`)
     for (const subject of paths) {
+      if (selected.size && !selected.has(subject.slug)) continue
       for (const [index, lesson] of subject.lessons.entries()) {
         const scenes = [
           ['QUICK LEARN', lesson.title, lesson.outcome, '#e1f6eb'],
           ['THE IDEA', '', lesson.explanation, '#f5f8f0'],
           ['WORKED EXAMPLE', '', lesson.example, '#fff2cd'],
-          ['YOUR TURN', '', lesson.question, '#e6edfd'],
-          ['CHECK YOUR ANSWER', lesson.options[lesson.answer], lesson.why, '#def5ed'],
+          ['YOUR TURN', '', lesson.task, '#e6edfd'],
+          ['QUICK RECALL', '', lesson.question, '#def5ed'],
         ]
         for (const [i, scene] of scenes.entries()) {
           await page.evaluate(

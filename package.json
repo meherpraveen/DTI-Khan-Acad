@@ -2,7 +2,8 @@
   "name": "adult-learning-browser-tests",
   "private": true,
   "scripts": {
-    "test": "node tests/worker.mjs && node tests/browser.cjs"
+    "test": "node tests/worker.mjs && node tests/browser.cjs",
+    "test:mobile": "node tests/mobile.cjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

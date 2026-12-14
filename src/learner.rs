@@ -7,8 +7,16 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Course {
     pub mastered: usize,
     pub practicing: bool,
+    pub retry: Option<usize>,
     pub notes: [String; STEPS],
     pub expenses: [String; 3],
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReviewSession {
+    day: i32,
+    items: Vec<(String, usize)>,
+    index: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +27,8 @@ pub struct Learner {
     pub language: String,
     pub prefs: crate::plan::Preferences,
     pub allocations: Option<[String; 6]>,
+    pub flashcard: Option<(String, usize, usize)>,
+    review_session: Option<ReviewSession>,
     pub positions: BTreeMap<String, u8>,
     pub saved: BTreeSet<String>,
     pub recent: Vec<String>,
@@ -35,6 +45,8 @@ impl Default for Learner {
             language: String::new(),
             prefs: Default::default(),
             allocations: None,
+            flashcard: None,
+            review_session: None,
             positions: Default::default(),
             saved: Default::default(),
             recent: vec![],
@@ -49,11 +61,19 @@ impl Learner {
         let mut data = serde_json::from_str::<Self>(raw)?;
         data.prefs.validate();
         data.positions.retain(|_, v| *v < 40);
+        data.flashcard = data
+            .flashcard
+            .filter(|(id, step, card)| find(id).is_some() && *step < STEPS && *card < STEPS);
         data.goal = data.goal.clamp(1, 3);
         data.name = data.name.trim().chars().take(32).collect();
         data.saved.retain(|id| find(id).is_some());
         data.courses.retain(|id, course| {
             course.mastered = course.mastered.min(STEPS);
+            course.retry = course.retry.filter(|n| {
+                *n < 3
+                    && course.mastered < STEPS
+                    && find(id).is_some_and(|p| p.lessons[course.mastered].answer != *n)
+            });
             for note in &mut course.notes {
                 *note = note.chars().take(2000).collect();
             }
@@ -73,13 +93,17 @@ impl Learner {
     pub fn count(&self, path: &Path) -> usize {
         self.courses.get(path.slug).map_or(0, |c| c.mastered)
     }
+    pub fn practicing(&self, path: &Path) -> bool {
+        self.courses
+            .get(path.slug)
+            .is_some_and(|c| c.practicing && c.mastered < STEPS)
+    }
     pub fn resume(&self, path: &Path) -> String {
         let done = self.count(path);
         if done == STEPS {
-            return path.link(0, false);
+            return format!("#/record/{}", path.slug);
         }
-        let quiz = self.courses.get(path.slug).is_some_and(|c| c.practicing);
-        path.link(done, quiz)
+        path.link(done, self.practicing(path))
     }
     pub fn next(&self) -> Option<&'static Path> {
         self.recent
@@ -88,6 +112,7 @@ impl Learner {
             .find(|p| self.count(p) < STEPS)
     }
     pub fn visit(&mut self, path: &Path, step: usize, practice: bool) {
+        self.flashcard = None;
         let c = self.courses.entry(path.slug.into()).or_default();
         if step == c.mastered {
             c.practicing = practice;
@@ -96,12 +121,20 @@ impl Learner {
         }
     }
     pub fn answer(&mut self, path: &Path, step: usize, answer: usize, day: i32) -> bool {
-        if step >= STEPS || step > self.count(path) || answer != path.lessons[step].answer {
+        if step >= STEPS || step > self.count(path) || answer >= path.lessons[step].options.len() {
             return false;
         }
+        let correct = answer == path.lessons[step].answer;
         if step == self.count(path) {
-            self.visit(path, step, false);
-            self.courses.get_mut(path.slug).unwrap().mastered += 1;
+            self.visit(path, step, !correct);
+            let course = self.courses.get_mut(path.slug).unwrap();
+            course.retry = (!correct).then_some(answer);
+            if correct {
+                course.mastered += 1;
+            }
+        }
+        if !correct {
+            return false;
         }
         self.days
             .entry(day)
@@ -133,6 +166,37 @@ impl Learner {
             let interval = [1, 3, 7, 14][days.take(3).count()];
             last.is_none_or(|last| day.saturating_sub(last) >= interval)
         })
+    }
+
+    // Keep the original order through interruptions, even as answers
+    // change the least-recently-practised order for the next review.
+    pub fn resume_review(&self, day: i32) -> (Vec<(&'static Path, usize)>, usize) {
+        if let Some(session) = &self.review_session
+            && session.day == day
+            && session.index < session.items.len()
+            && session.items.len() <= 5
+        {
+            let cards: Option<Vec<_>> = session
+                .items
+                .iter()
+                .map(|(slug, step)| {
+                    let path = find(slug)?;
+                    (*step < self.count(path)).then_some((path, *step))
+                })
+                .collect();
+            if let Some(cards) = cards {
+                return (cards, session.index);
+            }
+        }
+        (self.review(), 0)
+    }
+
+    pub fn save_review(&mut self, day: i32, deck: &[(&Path, usize)], index: usize) {
+        self.review_session = (index < deck.len()).then(|| ReviewSession {
+            day,
+            index,
+            items: deck.iter().map(|(p, s)| (p.slug.to_owned(), *s)).collect(),
+        });
     }
 
     /// Bring back the least recently practiced skills first.

@@ -20,6 +20,10 @@ fn keyword(path: &Path) -> Text {
         "investing" => "Stock market",
         "payments" => "Payments",
         "earth" => "Science",
+        "phone" => "Smartphone basics",
+        "vehicle" => "Vehicles",
+        "chores" => "Household chores",
+        "commute" => "The cost of your commute",
         _ => "Interview",
     }
 }
@@ -40,6 +44,7 @@ pub fn matches(query: &str) -> Vec<&'static Path> {
         "photosynthesis",
         "data science",
         "computer science",
+        "computer basics",
         "calculus",
         "economics",
         "chatgpt",
@@ -60,6 +65,9 @@ pub fn matches(query: &str) -> Vec<&'static Path> {
             && !q.contains("design"))
     {
         return vec![];
+    }
+    if let Some((slug, _)) = task_intent(&q) {
+        return find(slug).into_iter().collect();
     }
     if locale() == "en" || q.is_ascii() {
         if !q.chars().any(|c| c.is_ascii_alphabetic()) {
@@ -101,11 +109,21 @@ pub fn matches(query: &str) -> Vec<&'static Path> {
         }
     }
     results.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
-    results.into_iter().map(|(_, p)| p).collect()
+    let best = results.first().map_or(0, |r| r.0);
+    results
+        .into_iter()
+        .filter(|r| r.0 * 2 >= best)
+        .map(|(_, p)| p)
+        .collect()
 }
 
 fn focus_step(path: &Path, query: &str, default: usize) -> usize {
     let q = query.to_lowercase();
+    if let Some((slug, step)) = task_intent(&q)
+        && slug == path.slug
+    {
+        return step;
+    }
     let groups = match path.slug {
         "investing" => [
             "emergency",
@@ -184,10 +202,10 @@ pub fn Player(props: &PlayerProps) -> Html {
         if !*error{
             <video controls=true playsinline=true preload="metadata" src={format!("watch/{key}.mp4")}
                 aria-label={t(l.title)} onloadedmetadata={loaded} ontimeupdate={time.clone()} onended={time} {onerror}/>
-            <div class="video-caption"><b>{t(l.title)}</b><p>{t([l.outcome,l.explanation,l.example,l.question,l.why][(elapsed/8).min(4) as usize])}</p></div>
+            <div class="video-caption"><b>{t(l.title)}</b><p>{t([l.outcome,l.explanation,l.example,l.task,l.question][(elapsed/8).min(4) as usize])}</p></div>
         }else{<p role="status">{t("This device cannot play the clip. Read the transcript below.")}</p>}
         <details><summary>{t("Video transcript")}</summary>
-            {for [l.outcome,l.explanation,l.example,l.question,l.options[l.answer],l.why].into_iter().map(|line|html!{<p>{t(line)}</p>})}
+            {for [l.outcome,l.explanation,l.example,l.task,l.question].into_iter().map(|line|html!{<p>{t(line)}</p>})}
         </details>
     </div>}
 }
@@ -591,10 +609,17 @@ pub fn Answer(props: &AnswerProps) -> Html {
                     <p>{t("I couldn’t find a reliable overview. Try a shorter topic or use the links below.")}</p>
                 }
             </div>
+            if let Some(p)=path {
+                <a class="start-result text-link" href={if step>state.user.count(p){format!("#/quick/{}/{}",p.slug,step+1)}else{p.link(step,false)}}>
+                    {icon("book-open")}
+                    {format!("{} · {}",t(if step>state.user.count(p){"Preview"}else{"Start lesson"}), t(p.lessons[step].title))}
+                    {icon("arrow-right")}
+                </a>
+            }
             <div class="actions overview-actions">
                 if can_expand && (!response.source.is_empty() || path.is_some() || follow_up){
                     <button type="button" class="primary" aria-expanded={expanded.to_string()} aria-controls="more-learning" onclick={toggle}>
-                        {t(if *expanded{"Show less"}else{"Continue learning"})}{icon("chevron-down")}
+                        {t(if *expanded{"Show less"}else{"Read more"})}{icon("chevron-down")}
                     </button>
                 }else if !pending{
                     <a class="secondary" target="_blank" href={if response.link.is_empty(){format!("https://{}.wikipedia.org/wiki/Special:Search?search={}",locale(),js_sys::encode_uri_component(subject))}else{response.link.clone()}} rel="noopener noreferrer">{t("Search Wikipedia")}{icon("external-link")}</a>
