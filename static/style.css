@@ -1716,13 +1716,15 @@ body:has(dialog[open]) {
     scroll-margin-bottom: 94px;
   }
   .hero {
+    --art-height: clamp(69px, 18vw, 96px);
     background-image:
-      linear-gradient(180deg, #dff5eb 5%, #dff5eb 46%, transparent 70%), url(images/learn.webp);
+      linear-gradient(180deg, #dff5eb calc(100% - var(--art-height) - 6px), transparent calc(100% - 46px)),
+      url(images/learn.webp);
     background-size:
       100% 100%,
       100% auto;
     min-height: 0;
-    padding: 30px 0 clamp(69px, 18vw, 96px);
+    padding: 30px 0 var(--art-height);
     background-position: bottom center;
   }
   .hero-body {
@@ -1756,8 +1758,15 @@ body:has(dialog[open]) {
     width: 44px;
     height: 44px;
   }
-  .popular {
-    display: none;
+  .hero .hero-body .popular {
+    gap: 0 clamp(9px, 3vw, 18px);
+    margin-top: 6px;
+    font-size: 0.85rem;
+  }
+  .popular button {
+    min-width: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .browse {
     padding-top: 25px;
@@ -2432,7 +2441,9 @@ body:has(dialog[open]) {
   }
   @media (max-width: 700px) {
     .hero {
-      background-image: linear-gradient(180deg, #133c32 52%, #05232266), url(images/learn.webp);
+      background-image:
+        linear-gradient(180deg, #133c32 calc(100% - var(--art-height) - 6px), #05232266),
+        url(images/learn.webp);
       background-size:
         cover,
         100% auto;

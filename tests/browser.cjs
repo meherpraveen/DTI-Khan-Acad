@@ -602,6 +602,7 @@ async function run() {
       assert.notEqual(localTitle, localPrompt)
       for (const width of [320, 375, 768, 1024, 1366]) {
         await page.setViewportSize({ width, height: 815 })
+        assert.equal(await popular.locator('button:visible').count(), 4, lang + ' missing topic shortcuts')
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
         assert.ok(overflow <= 1, lang + ' overflows by ' + overflow + ' at ' + width)
       }
