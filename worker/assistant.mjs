@@ -1,5 +1,5 @@
 // Deploy separately from Pages. The only credential is a Worker secret.
-const MODEL = 'meta/muse-spark-1.3-contributor'
+const MODEL = 'google/gemini-3.5-flash-lite'
 const languages = {
   en: 'English',
   hi: 'Hindi',

@@ -384,7 +384,7 @@ async function consult(raw) {
         if (typeof result.answer === 'string' && result.answer.trim())
           return {
             answer: result.answer.trim().slice(0, 3500),
-            source: 'Muse Spark',
+            source: 'Gemini 3.5 Flash Lite',
             code: typeof result.code === 'string' ? result.code.slice(0, 1600) : '',
             video_query: searchTerms(result.videoQuery),
             course_query: searchTerms(result.courseQuery),
@@ -407,6 +407,6 @@ async function consult(raw) {
   const content = await answer()
   return JSON.stringify({
     ...content,
-    unavailable: !!endpoint && content.source !== 'Muse Spark',
+    unavailable: !!endpoint && content.source !== 'Gemini 3.5 Flash Lite',
   })
 }

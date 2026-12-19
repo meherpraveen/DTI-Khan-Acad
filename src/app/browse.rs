@@ -184,7 +184,7 @@ pub fn Explore(props: &ExploreProps) -> Html {
                 <button type="submit" class="submit" aria-label={t("Search")}>{icon("arrow-right")}</button>
               </form>
               if (!submitted && !exploring) || (submitted && f.query != f.submitted) {
-                <small class="search-privacy">{t(if connected(){"OpenRouter and Meta receive your questions. Leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
+                <small class="search-privacy">{t(if connected(){"OpenRouter and Google receive your questions. Leave out personal details."}else{"Uses lessons and Wikipedia. Keep personal details out of web searches."})}</small>
               }else if !submitted {
               <div class="popular"><span>{t("Popular")}</span>
                 {for ["Journaling","Excel","Sewing","Stock market"].into_iter().map(|tag|{

@@ -683,6 +683,7 @@ async function run() {
     await connected.getByRole('searchbox').fill('Budget')
     await connected.getByRole('searchbox').press('Enter')
     await connected.getByText('A simulated model explanation').waitFor()
+    assert.equal(await connected.locator('.summary .source small').innerText(), 'Gemini 3.5 Flash Lite')
     assert.equal(payload.path, 'budget')
     assert.deepEqual(Object.keys(payload).sort(), [
       'language',

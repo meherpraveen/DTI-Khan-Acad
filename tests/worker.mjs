@@ -46,7 +46,7 @@ try {
     assert.equal(options.headers.Authorization, 'Bearer fixture-only')
     const payload = JSON.parse(options.body)
     last = JSON.parse(payload.messages[1].content)
-    assert.equal(payload.model, 'meta/muse-spark-1.3-contributor')
+    assert.equal(payload.model, 'google/gemini-3.5-flash-lite')
     assert.match(payload.messages[0].content, /Hindi/)
     assert.doesNotMatch(JSON.stringify(last), /should never|untrusted/)
     return Response.json({

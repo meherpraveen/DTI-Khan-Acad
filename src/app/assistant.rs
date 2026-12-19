@@ -494,7 +494,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
                     .and_then(|s| serde_json::from_str::<Response>(&s).ok())
                     .unwrap_or_default();
                 if ok.get() {
-                    if reply.source == "Muse Spark" {
+                    if reply.source == "Gemini 3.5 Flash Lite" {
                         let mut transcript = if follow_up {
                             (*history).clone()
                         } else {
@@ -535,7 +535,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
     } else {
         response.source.clone()
     };
-    let answered = source == "Muse Spark";
+    let answered = source == "Gemini 3.5 Flash Lite";
     let previous = &history[..history.len().saturating_sub(usize::from(answered))];
     let video = if response.video_query.is_empty() {
         format!("{} {} tutorial", picks.term, lang_name())
@@ -592,7 +592,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
                 if !response.link.is_empty(){
                     <a href={response.link.clone()} target="_blank" rel="noopener noreferrer">{&source}{icon("arrow-up-right")}</a>
                 }else if pending && connected() {
-                    <small class="thinking" role="status">{"Muse Spark…"}</small>
+                    <small class="thinking" role="status">{"Gemini 3.5 Flash Lite…"}</small>
                 }else if !text.is_empty(){<small>{&source}</small>}
             </div>
             <div aria-live="polite">
@@ -664,7 +664,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
                         })}
                         </div>
                     }
-                    if connected() {<small class="reply-note muted">{t("OpenRouter and Meta receive your questions. Leave out personal details.")}</small>}
+                    if connected() {<small class="reply-note muted">{t("OpenRouter and Google receive your questions. Leave out personal details.")}</small>}
                 }
             </div>
         </section>
