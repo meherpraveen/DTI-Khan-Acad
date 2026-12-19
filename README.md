@@ -60,7 +60,9 @@ The short video lessons are silent English slides with timed text and a transcri
 
 ### Live search and follow-ups
 
-The public Pages project uses a separate search endpoint at `https://adult-learning-search-dti.rusticcake32.chatgpt.site/ask` for Gemini 3.5 Flash Lite. It accepts POST requests from the Pages origin. For a demo, search for “How do I learn Python?”, open **Read more**, and answer the exercise using **Ask or reply**. Try a search for “Stock market” next. The Python context will be cleared. New questions are submitted explicitly. A learner can browse the catalogue without calling OpenRouter.
+The public Pages project uses a separate search endpoint at `https://adult-learning-search-dti.rusticcake32.chatgpt.site/ask` for Gemini 3.5 Flash Lite. It accepts POST requests from the Pages origin. For a demo, search for “How do I learn Python?” and tap one of the three choices in **Quick challenge**. A missed answer gives a hint. A correct answer explains why and unlocks **Practice again** with the choices in a different order. The overview and videos are available at any time.
+
+Gemini returns the question with the explanation in one request per new search. Taps and retries are checked locally, never sent to the model or saved as mastery. If the service is unavailable, matched lessons supply their own questions. The app can still show an overview without a quiz when there is no suitable question. Follow-ups stay in the same discussion. Searching for “Stock market” clears the Python discussion and starts a new challenge.
 
 The app keeps up to six exchanges in memory for the current results. A follow-up sends the original question and short excerpts of the last two exchanges, including the exercise. The model receives the language, experience level, available time and a suggested lesson. Profile names, phone fields, notes, account identifiers and progress records are excluded. Questions go to OpenRouter and Google. Avoid including sensitive details. Third-party services have their own data policies, and AI answers can contain mistakes.
 

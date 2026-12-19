@@ -624,6 +624,13 @@ async function run() {
       await input.fill(lang === 'hi' ? 'बजट' : 'Budget')
       await input.press('Enter')
       await wait('.answer-text')
+      await wait('.quiz-choices button')
+      assert.equal(await page.locator('.quiz-choices button').count(), 3)
+      assert.equal(await page.locator('.search-quiz input, .search-quiz textarea').count(), 0)
+      if (lang !== 'en')
+        assert.notEqual(await page.locator('.summary .source b').innerText(), 'Quick challenge')
+      await page.locator('.quiz-choices button').first().click()
+      await wait('.quiz-feedback')
       if (lang === 'hi') assert.match(await page.locator('.answer-text').innerText(), /[\u0900-\u097f]/)
       for (const width of [375, 320]) {
         await page.setViewportSize({ width, height: 815 })
@@ -654,6 +661,7 @@ async function run() {
       await route.fulfill({ response, body: html })
     })
     let payload
+    let requests = 0
     await connected.route(mock, async (route) => {
       if (route.request().method() === 'OPTIONS')
         return route.fulfill({
@@ -664,6 +672,7 @@ async function run() {
             'Access-Control-Allow-Headers': 'Content-Type',
           },
         })
+      requests++
       payload = route.request().postDataJSON()
       return route.fulfill({
         json: {
@@ -672,6 +681,13 @@ async function run() {
               ? 'Correct, the sum is 350.'
               : 'A simulated model explanation',
           next: payload.previous ? 'Follow-up exercise' : 'An example exercise',
+          challenge: {
+            question: 'Your trip costs ₹25 each way. What do five round trips cost?',
+            correct: '₹250',
+            distractors: ['₹125', '₹500'],
+            hint: 'Count both journeys each day.',
+            why: 'Ten rides at ₹25 each cost ₹250.',
+          },
           code: payload.question === 'My answer is 350' ? 'amounts = [150, 200]\nprint(sum(amounts))' : '',
           videoQuery: 'budget lessons',
           courseQuery: 'budget planning basics',
@@ -696,11 +712,38 @@ async function run() {
       'subject',
     ])
     assert.equal(await connected.locator('.clips button').count(), 3)
+    const quiz = connected.locator('.search-quiz')
+    const option = (name) => quiz.getByRole('button', { name, exact: true })
+    assert.match(await quiz.locator('h2').innerText(), /round trips/)
+    assert.equal(await quiz.getByRole('button').count(), 3)
+    assert.equal(await connected.locator('.summary input:visible').count(), 0)
+    assert.equal(await quiz.locator('.quiz-feedback').count(), 0)
+    await connected.setViewportSize({ width: 320, height: 568 })
+    await option('₹125').click()
+    await quiz.getByText('Count both journeys each day.', { exact: false }).waitFor()
+    await connected.waitForFunction(() => {
+      const feedback = document.querySelector('.quiz-feedback').getBoundingClientRect()
+      const nav = document.querySelector('header nav').getBoundingClientRect()
+      return feedback.top >= 0 && feedback.bottom <= nav.top + 1
+    })
+    assert.equal(await option('₹125').getAttribute('aria-pressed'), 'true')
+    const position = await option('₹250').locator('.quiz-letter').innerText()
+    await option('₹250').press('Enter')
+    await quiz.getByText('Ten rides at ₹25 each cost ₹250.', { exact: false }).waitFor()
+    assert.equal(await option('₹500').isDisabled(), true)
+    await option('Practice again').click()
+    assert.notEqual(await option('₹250').locator('.quiz-letter').innerText(), position)
+    assert.equal(await quiz.locator('.quiz-feedback').count(), 0)
+    await option('₹250').click()
+    assert.equal(requests, 1)
+    await connected.setViewportSize({ width: 1280, height: 800 })
     assert.equal(await connected.getByText('An example exercise').count(), 0)
     await connected.getByRole('button', { name: 'Read more', exact: true }).click()
-    await connected.getByText('An example exercise').waitFor()
+    assert.equal(await connected.getByText('An example exercise').count(), 0)
+    assert.equal(await connected.locator('.summary input:visible').count(), 0)
     await connected.getByRole('button', { name: 'Give me a task' }).click()
     await connected.getByText('Follow-up exercise').waitFor()
+    assert.equal(await quiz.count(), 0)
     assert.equal(payload.previous, 'Budget')
     assert.equal(payload.question, 'Give me a task')
     assert.equal(payload.context.length, 1)
@@ -759,6 +802,8 @@ async function run() {
     release()
     await connected.getByText('AI is unavailable.', { exact: false }).waitFor()
     assert.match(await connected.locator('.answer-text').innerText(), /ownership stake/)
+    assert.equal(await quiz.locator('.quiz-choices button').count(), 3)
+    assert.doesNotMatch(await quiz.innerText(), /round trips/)
     console.log('Model handoff, request fields and network fallback passed')
 
     const failBoot = await newPage()

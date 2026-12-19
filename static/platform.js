@@ -385,6 +385,7 @@ async function consult(raw) {
           return {
             answer: result.answer.trim().slice(0, 3500),
             source: 'Gemini 3.5 Flash Lite',
+            challenge: result.challenge,
             code: typeof result.code === 'string' ? result.code.slice(0, 1600) : '',
             video_query: searchTerms(result.videoQuery),
             course_query: searchTerms(result.courseQuery),

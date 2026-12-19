@@ -32,7 +32,15 @@ const ask = (input = body, options = {}, overrides = {}) =>
 const original = globalThis.fetch
 try {
   let called = 0,
-    last
+    last,
+    schema
+  const challenge = {
+    question: '₹100 में से ₹35 खर्च किए। कितने बचे?',
+    correct: '₹65',
+    distractors: ['₹35', '₹135'],
+    hint: 'खर्च की रकम घटाएँ।',
+    why: '₹100 में से ₹35 घटाने पर ₹65 बचते हैं।',
+  }
   const reply = {
     answer: 'बजट एक योजना है।',
     code: '',
@@ -45,13 +53,13 @@ try {
     assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions')
     assert.equal(options.headers.Authorization, 'Bearer fixture-only')
     const payload = JSON.parse(options.body)
+    schema = payload.response_format.json_schema.schema
     last = JSON.parse(payload.messages[1].content)
     assert.equal(payload.model, 'google/gemini-3.5-flash-lite')
     assert.match(payload.messages[0].content, /Hindi/)
     assert.doesNotMatch(JSON.stringify(last), /should never|untrusted/)
-    return Response.json({
-      choices: [{ message: { content: JSON.stringify({ ...reply, extra: 'unsafe' }) } }],
-    })
+    const content = JSON.stringify({ ...reply, challenge: { ...challenge, extra: 'discard' }, extra: 'unsafe' })
+    return Response.json({ choices: [{ message: { content } }] })
   }
   assert.equal((await ask(body, { headers: { Origin: 'https://example.com' } })).status, 403)
   assert.equal((await ask(body, { method: 'OPTIONS', body: undefined })).status, 204)
@@ -62,7 +70,9 @@ try {
   assert.equal(called, 0)
   const result = await ask()
   assert.equal(result.status, 200)
-  assert.deepEqual(await result.json(), reply)
+  assert.deepEqual(await result.json(), { ...reply, challenge })
+  assert.ok(schema.required.includes('challenge'))
+  assert.equal(schema.properties.challenge.properties.distractors.maxItems, 2)
   assert.equal(called, 1)
   const follow = {
     ...body,
@@ -70,7 +80,8 @@ try {
     question: 'Is 350 correct?',
     context: [{ question: 'Give me a task', answer: 'Add ₹150 and ₹200.', private: 'discard' }],
   }
-  assert.equal((await ask(follow)).status, 200)
+  assert.deepEqual(await (await ask(follow)).json(), reply)
+  assert.ok(!schema.required.includes('challenge'))
   assert.deepEqual(last.recent, [{ question: 'Give me a task', answer: 'Add ₹150 and ₹200.' }])
   assert.equal((await ask({ ...body, context: Array(3).fill(follow.context[0]) })).status, 400)
   assert.equal((await ask({ ...body, question: '90000 00000 and me@example.com' })).status, 200)
@@ -117,6 +128,19 @@ try {
       ],
     })
   assert.equal((await (await ask()).json()).code, 'for amount in [50, 20]:\n    print(amount)')
+  for (const invalid of [
+    null,
+    { ...challenge, distractors: ['₹65 ', '₹35'] },
+    { ...challenge, distractors: ['₹55'] },
+    { ...challenge, question: ' ' },
+    { ...challenge, why: 'x'.repeat(351) },
+    { ...challenge, hint: 'https://example.org/' },
+  ]) {
+    globalThis.fetch = async () => Response.json({
+      choices: [{ message: { content: JSON.stringify({ ...reply, challenge: invalid }) } }],
+    })
+    assert.deepEqual(await (await ask()).json(), reply)
+  }
   globalThis.fetch = async () => Response.json({ choices: [] })
   assert.equal((await ask()).status, 502)
   console.log('OpenRouter proxy contract, request limits, fallback and origin checks passed')

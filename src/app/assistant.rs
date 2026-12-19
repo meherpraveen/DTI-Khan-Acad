@@ -2,6 +2,8 @@ use super::*;
 use serde::Deserialize;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlVideoElement;
+mod challenge;
+use challenge::{Challenge, MultipleChoice};
 
 fn keyword(path: &Path) -> Text {
     match path.slug {
@@ -255,6 +257,8 @@ pub fn Videos(props: &VideosProps) -> Html {
 struct Response {
     title: String,
     answer: String,
+    // Parse separately so a bad question cannot take down the whole overview.
+    challenge: Option<serde_json::Value>,
     code: String,
     next: String,
     video_query: String,
@@ -548,6 +552,15 @@ pub fn Answer(props: &AnswerProps) -> Html {
         response.course_query
     };
     let lesson = path.map(|p| &p.lessons[step]);
+    let challenge = if pending || follow_up {
+        None
+    } else if answered {
+        response.challenge.and_then(Challenge::parse)
+    } else {
+        lesson.map(Challenge::from_lesson)
+    };
+    let loading_challenge = pending && !follow_up && connected();
+    let has_challenge = challenge.is_some() || loading_challenge;
     let lower = query.to_ascii_lowercase();
     let simple = query == t("Explain it simply") || lower.contains("simply");
     let example = query == t("Show an example") || lower.contains("example");
@@ -588,16 +601,24 @@ pub fn Answer(props: &AnswerProps) -> Html {
         || connected();
     html! {<div class="answer">
         <section class="summary panel" aria-label={t("Quick overview")}>
-            <div class="source">{icon("sparkles")}<b>{t("Quick overview")}</b>
+            <div class="source">{icon("sparkles")}<b>{t(if has_challenge {"Quick challenge"} else {"Quick overview"})}</b>
                 if !response.link.is_empty(){
                     <a href={response.link.clone()} target="_blank" rel="noopener noreferrer">{&source}{icon("arrow-up-right")}</a>
                 }else if pending && connected() {
                     <small class="thinking" role="status">{"Gemini 3.5 Flash Lite…"}</small>
                 }else if !text.is_empty(){<small>{&source}</small>}
             </div>
-            <div aria-live="polite">
+            if let Some(question) = challenge {
+                <MultipleChoice {question}/>
+            } else if loading_challenge {
+                <div class="quiz-placeholder" aria-hidden="true">
+                    <div class="quiz-choices"><span/><span/><span/></div>
+                </div>
+            }
+            <div aria-live="polite" class={has_challenge.then_some("after-challenge")}>
                 if response.unavailable {<small class="muted">{t("AI is unavailable. Showing other learning resources.")}</small>}
-                if !title.is_empty() {<h2>{title}</h2>}
+                if has_challenge {<h2 class="overview-label">{t("Quick overview")}</h2>}
+                else if !title.is_empty() {<h2>{title}</h2>}
                 if !text.is_empty() {
                     <p class="answer-text">{if *expanded{text}else{preview}}</p>
                     if *expanded && !response.code.is_empty() {
@@ -631,7 +652,7 @@ pub fn Answer(props: &AnswerProps) -> Html {
             </div>
             <div id="more-learning" hidden={!*expanded}>
                 if *expanded {
-                    if !response.next.is_empty(){<p class="tip">{response.next}</p>}
+                    if !has_challenge && !response.next.is_empty(){<p class="tip">{response.next}</p>}
                     else if let Some(l)=lesson {
                         if !example && !task {<p class="tip"><b>{t("For example")}</b>{" · "}{t(l.example)}</p>}
                     }
@@ -655,7 +676,12 @@ pub fn Answer(props: &AnswerProps) -> Html {
                             })}
                         </details>
                     }
-                    if connected() { <Reply onask={props.onask.clone()} {pending}/> }
+                    if connected() && has_challenge {
+                        <details class="optional-followup">
+                            <summary>{t("Ask another question")}</summary>
+                            <Reply onask={props.onask.clone()} {pending}/>
+                        </details>
+                    } else if connected() { <Reply onask={props.onask.clone()} {pending}/> }
                     if path.is_some() || connected(){
                         <div class="choices follow-ups" role="group" aria-label={t("Ask another question")}>
                         {for ["Show an example","Give me a task","Explain it simply"].into_iter().map(|label|{
